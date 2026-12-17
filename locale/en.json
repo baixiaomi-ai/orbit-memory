@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Orbit Memory",
+    "description": "Memory that comes back on its own: notes orbit by heat, wake when due, and warm up when genuinely recalled. They settle only with verified evidence, shatter into a nebula when contradicted, and reform with fresh evidence. Relevant old notes surface automatically each turn; digestion, refinement, and five-line self-check tools are also available. Open Orbit Memory in the sidebar for an interactive star map with planets, comets, nebulas, evidence, and a time band. All data stays local with no network calls; optional two-way sync with a local dsh-nebula-mind installation."
+  }
+}

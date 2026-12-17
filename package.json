@@ -1,0 +1,53 @@
+{
+  "name": "dsh-orbit-memory",
+  "version": "0.20.0",
+  "description": "Orbit memory for DeepSeek Harness: memories warm up when recalled, come back on schedule, need evidence to settle, shatter into nebula when contradicted, and reform with fresh evidence. Includes an interactive star-map sidebar.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "dsh-plugin",
+    "dsh",
+    "deepseek-harness",
+    "memory",
+    "agent-memory",
+    "orbit"
+  ],
+  "engines": {
+    "dsh": "^0.3.0-rc.3"
+  },
+  "icon": "icon.svg",
+  "scripts": {
+    "test": "node test/run-all.mjs"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "view.js",
+    "lib",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  }
+}

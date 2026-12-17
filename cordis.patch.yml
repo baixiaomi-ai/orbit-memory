@@ -1,0 +1,4 @@
+- insert:
+    - id: orbit-memory
+      name: dsh-orbit-memory
+      config: {}
