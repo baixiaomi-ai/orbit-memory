@@ -8,6 +8,7 @@ window.__ModuleLoader__.load({
     const PANEL_ID = 'dsh-orbit-memory';
     const BRIDGE_PATH = 'api/dsh-orbit-view/orbits';
     const SKY_PATH = 'api/dsh-orbit-view/sky';
+    const MAP_PATH = 'api/dsh-orbit-view/map';
     const REFRESH_MS = 15000;
     const SKY_HEIGHT = 396;
     const MAX_WIDTH = 960;
@@ -75,6 +76,7 @@ window.__ModuleLoader__.load({
         dueNebula: '碎了，等重组',
         dueLanded: '已落地',
         dueNone: '不会再回来',
+        dueFar: '在外圈飘着，快飞走了',
         proofBadge: '正证据 {count}',
         proofPending: '待核 {count}',
         linksLabel: '牵连 {ids}',
@@ -113,6 +115,24 @@ window.__ModuleLoader__.load({
         mainStarSuperseded: '已被取代',
         mainStarSunken: '沉底',
         mainStarGone: '已失效',
+        mapTitle: '抽象地图',
+        mapSubtitle: '只读草图 · 概念在同一句里和谁常挨着',
+        mapOpen: '展开抽象地图',
+        mapClose: '收起',
+        mapStats: '{sources} 份记忆 · {nodes} 个概念 · {edges} 条共现线',
+        mapDisclaimer: '一起出现只说明常挨着，不是事实，也不是证据。',
+        mapLoading: '正在抽概念…',
+        mapEmpty: '概念还不够多，再多记几笔就画出来了。',
+        mapFocusPlaceholder: '围着哪个概念看？比如 五线',
+        mapSee: '看周围',
+        mapBack: '回整张图',
+        mapNeighbors: '挨着谁',
+        mapMissing: '图里还没长出「{term}」这个概念。',
+        mapClick: '点一个词看它周围；点中心可以回到整张图。',
+        mapSourceWiki: '认识',
+        mapSourceDiary: '日记',
+        mapSourceNote: '笔记',
+        mapSourceOrbit: '轨道',
         seconds: '{count} 秒',
         minutes: '{m} 分 {s} 秒',
         hours: '{h} 小时 {m} 分',
@@ -144,6 +164,7 @@ window.__ModuleLoader__.load({
         dueNebula: 'Shattered, waiting to re-form',
         dueLanded: 'Landed',
         dueNone: 'No return',
+        dueFar: 'Drifting far out, close to escaping',
         proofBadge: '{count} proof',
         proofPending: '{count} pending',
         linksLabel: 'Linked to {ids}',
@@ -182,6 +203,24 @@ window.__ModuleLoader__.load({
         mainStarSuperseded: 'superseded',
         mainStarSunken: 'sunken',
         mainStarGone: 'gone',
+        mapTitle: 'Abstract map',
+        mapSubtitle: 'Read-only sketch · which concepts sit near each other in a sentence',
+        mapOpen: 'Show abstract map',
+        mapClose: 'Collapse',
+        mapStats: '{sources} memories · {nodes} concepts · {edges} co-occurrence lines',
+        mapDisclaimer: 'Appearing together only means they sit near each other. It is neither fact nor proof.',
+        mapLoading: 'Pulling concepts out…',
+        mapEmpty: 'Not enough concepts yet. A few more notes will grow the map.',
+        mapFocusPlaceholder: 'Which concept? e.g. 五线',
+        mapSee: 'Look around',
+        mapBack: 'Whole map',
+        mapNeighbors: 'Sits near',
+        mapMissing: '“{term}” has not grown into this map yet.',
+        mapClick: 'Click a word to look around it; click the center to return to the whole map.',
+        mapSourceWiki: 'Wiki',
+        mapSourceDiary: 'Diary',
+        mapSourceNote: 'Notes',
+        mapSourceOrbit: 'Orbit',
         seconds: '{count}s',
         minutes: '{m}m {s}s',
         hours: '{h}h {m}m',
@@ -205,6 +244,7 @@ window.__ModuleLoader__.load({
     // ---------- formatting ----------
 
     const pad2 = (value) => String(value).padStart(2, '0');
+    const FAR_RETURN_MS = 30 * 24 * 3600 * 1000;
 
     function formatRemaining(ms, locale) {
       let total = Math.floor(Math.max(0, ms) / 1000);
@@ -374,6 +414,7 @@ window.__ModuleLoader__.load({
 .dshorb-dueSoon { color: var(--dsw-alias-state-warn-tertiary); }
 .dshorb-duePast { color: var(--dsw-alias-state-error-primary); }
 .dshorb-dueNone { color: var(--dsw-alias-label-tertiary); font-weight: 500; }
+.dshorb-dueFar { color: var(--dsw-alias-label-tertiary); font-weight: 500; white-space: normal; max-width: 180px; line-height: 1.35; }
 .dshorb-dueAt { color: var(--dsw-alias-label-quaternary); font-size: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .dshorb-empty { border: 1px dashed var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-lg);
   padding: 26px 16px; display: flex; flex-direction: column; gap: 4px; align-items: center; text-align: center; }
@@ -524,6 +565,49 @@ window.__ModuleLoader__.load({
   font-size: 9px; white-space: nowrap; }
 .dshsky-detailTraceKind { color: var(--dsw-alias-label-secondary); white-space: nowrap; }
 .dshsky-detailTraceNote { color: var(--dsw-alias-label-tertiary); overflow-wrap: anywhere; }
+.dshmap-panel { border: 1px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-lg, 12px);
+  background: var(--dsw-alias-bg-layer-1); padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+.dshmap-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dshmap-title { font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary); }
+.dshmap-subtitle { font-size: 11px; color: var(--dsw-alias-label-tertiary); flex: 1 1 220px; min-width: 0; }
+.dshmap-btn { appearance: none; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary); border-radius: var(--dsw-radius-md, 8px); padding: 3px 9px; font: inherit;
+  font-size: 11px; line-height: 1.35; cursor: pointer; transition: background 150ms ease, color 150ms ease; }
+.dshmap-btn:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.dshmap-btn:focus-visible, .dshmap-input:focus-visible { outline: none; box-shadow: 0 0 0 var(--dsw-focus-ring-width) var(--dsw-focus-ring-color); }
+.dshmap-body { display: flex; flex-direction: column; gap: 8px; }
+.dshmap-meta { display: flex; gap: 4px 12px; flex-wrap: wrap; align-items: center; color: var(--dsw-alias-label-tertiary);
+  font-size: 11px; font-variant-numeric: tabular-nums; }
+.dshmap-form { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.dshmap-input { flex: 1 1 190px; min-width: 0; border: 1px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md, 8px);
+  background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); padding: 4px 9px; font: inherit; font-size: 12px; }
+.dshmap-input::placeholder { color: var(--dsw-alias-label-quaternary); }
+.dshmap-canvas { overflow-x: auto; border: 1px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md, 8px);
+  background: radial-gradient(ellipse at 28% 20%, rgba(125,211,252,.08), transparent 50%),
+    radial-gradient(ellipse at 76% 76%, rgba(196,181,253,.08), transparent 48%), var(--dsw-alias-bg-layer-2); }
+.dshmap-svg { display: block; width: 100%; min-width: 560px; height: auto; user-select: none; }
+.dshmap-edge { stroke: var(--dsw-alias-label-tertiary); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.dshmap-node { cursor: pointer; stroke: var(--dsw-alias-bg-layer-1); stroke-width: 1.5; transition: opacity 140ms ease; }
+.dshmap-node:hover { stroke: var(--dsw-alias-label-primary); stroke-width: 2; }
+.dshmap-wiki { fill: #7dd3fc; }
+.dshmap-diary { fill: #fbbf24; }
+.dshmap-note { fill: #86efac; }
+.dshmap-orbit { fill: #c4b5fd; }
+.dshmap-center { stroke: var(--dsw-alias-label-primary); stroke-width: 2.6; }
+.dshmap-label { fill: var(--dsw-alias-label-secondary); font-size: 11px; text-anchor: middle; pointer-events: none;
+  paint-order: stroke; stroke: var(--dsw-alias-bg-layer-1); stroke-width: 3px; stroke-linejoin: round; }
+.dshmap-labelFocus { fill: var(--dsw-alias-label-primary); font-weight: 600; font-size: 12px; }
+.dshmap-legend { display: flex; gap: 4px 10px; flex-wrap: wrap; align-items: center; font-size: 10px; color: var(--dsw-alias-label-tertiary); }
+.dshmap-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 3px; vertical-align: 0; }
+.dshmap-note-text { color: var(--dsw-alias-label-tertiary); font-size: 11px; line-height: 1.45; }
+.dshmap-focusLine { color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.45; }
+.dshmap-neighbors { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.dshmap-neighbor { appearance: none; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary); border-radius: 999px; padding: 2px 8px; font: inherit; font-size: 11px;
+  cursor: pointer; white-space: nowrap; }
+.dshmap-neighbor:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover); }
+.dshmap-neighbor b { font-weight: 600; color: var(--dsw-alias-label-primary); }
+.dshmap-neighbor span { margin-left: 4px; color: var(--dsw-alias-label-tertiary); font-variant-numeric: tabular-nums; }
 @media (max-width: 900px) { .dshorb-page { padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); } }
 @media (max-width: 560px) {
   .dshorb-page { padding: 14px 12px calc(14px + env(safe-area-inset-bottom)); }
@@ -537,6 +621,7 @@ window.__ModuleLoader__.load({
   .dshsky-timeScrub { width: 76px; }
   .dshsky-timeReset { display: none; }
   .dshsky-detail { left: 8px; right: 8px; top: auto; bottom: 38px; width: auto; max-height: 50%; }
+  .dshmap-subtitle { display: none; }
 }
 `;
 
@@ -1649,6 +1734,7 @@ window.__ModuleLoader__.load({
       const [evidenceOpen, setEvidenceOpen] = useState(false);
       const inOrbit = item.status === 'orbit' && typeof item.dueAt === 'number';
       const remaining = inOrbit ? item.dueAt - now : null;
+      const farOut = inOrbit && remaining > FAR_RETURN_MS;
       const proof = proofOf(item);
       const pending = pendingProofOf(item);
       const pendingText = pending > 0 ? ' · ' + t('proofPending', { count: pending }) : '';
@@ -1669,6 +1755,9 @@ window.__ModuleLoader__.load({
       } else if (remaining <= 0) {
         dueValue = t('dueOverdue');
         dueValueClass += ' dshorb-duePast';
+      } else if (farOut) {
+        dueValue = t('dueFar');
+        dueValueClass += ' dshorb-dueFar';
       } else {
         dueValue = formatRemaining(remaining, locale);
         if (remaining < 3600000) dueValueClass += ' dshorb-dueSoon';
@@ -1706,7 +1795,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'dshorb-due', key: 'due' }, [
           h('div', { className: 'dshorb-dueLabel', key: 'label' }, t('dueLabel')),
           h('div', { className: dueValueClass, key: 'value' }, dueValue),
-          h('div', { className: 'dshorb-dueAt', key: 'at' }, inOrbit ? formatDueAt(item.dueAt, locale) : '—'),
+          h('div', { className: 'dshorb-dueAt', key: 'at' }, inOrbit && !farOut ? formatDueAt(item.dueAt, locale) : '—'),
         ]),
       ]);
     }
@@ -1737,6 +1826,281 @@ window.__ModuleLoader__.load({
         ]),
         h('div', { className: 'dshorb-mainText', key: 'text' }, star?.text || t('emptyText')),
       ]);
+    }
+
+    // ---------- abstract map (read-only concept sketch) ----------
+
+    function mapSeed(text) {
+      let h = 2166136261;
+      for (let i = 0; i < text.length; i += 1) {
+        h ^= text.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return h >>> 0;
+    }
+
+    function mapRandom(seed) {
+      let s = seed >>> 0;
+      return () => {
+        s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+        return s / 4294967296;
+      };
+    }
+
+    function mapSourceOf(node) {
+      const s = node && node.sources ? node.sources : {};
+      const entries = [['orbit', (s.orbit || 0) * 1.1], ['wiki', s.wiki || 0], ['diary', s.diary || 0], ['note', s.note || 0]];
+      entries.sort((a, b) => b[1] - a[1]);
+      return entries[0][1] > 0 ? entries[0][0] : 'orbit';
+    }
+
+    function mapRadius(node) {
+      const w = Number.isFinite(node.weight) ? node.weight : (node.count || 1);
+      return Math.max(4.5, Math.min(16, 4 + Math.sqrt(Math.max(1, w)) * 0.85));
+    }
+
+    function mapLayout(data) {
+      const W = 720;
+      const H = 300;
+      const padX = 30;
+      const padTop = 24;
+      const padBottom = 30;
+      const focus = data && data.focus ? data.focus : null;
+      const neighbors = data && Array.isArray(data.neighbors) ? data.neighbors.slice(0, 20) : [];
+      const showingFocus = Boolean(focus && data.center && neighbors.length > 0);
+
+      if (showingFocus) {
+        const center = data.center;
+        const cNode = {
+          term: center.term, x: W / 2, y: H / 2, r: Math.min(20, mapRadius(center) + 3),
+          src: mapSourceOf(center), centerNode: true, node: center,
+        };
+        const outerN = Math.min(10, neighbors.length);
+        const innerN = Math.max(0, neighbors.length - outerN);
+        const nodes = [cNode];
+        neighbors.forEach((n, i) => {
+          const outer = i < outerN;
+          const angle = outer
+            ? (i / outerN) * Math.PI * 2 + 0.22
+            : ((i - outerN) / Math.max(1, innerN)) * Math.PI * 2 + 0.48;
+          const rx = outer ? 274 : 158;
+          const ry = outer ? 104 : 54;
+          nodes.push({
+            term: n.term,
+            x: W / 2 + Math.cos(angle) * rx,
+            y: H / 2 + Math.sin(angle) * ry,
+            r: Math.min(14, mapRadius(n)),
+            src: mapSourceOf(n),
+            centerNode: false,
+            node: n,
+          });
+        });
+        const pos = new Map(nodes.map((n) => [n.term, n]));
+        const edges = [];
+        if (pos.size > 1) {
+          // 焦点图只画从中心伸出去的那几条线；线的轻重就是关联强度。
+          nodes.slice(1).forEach((n) => {
+            edges.push({ a: cNode.term, b: n.term, strength: Number(n.node.strength) || 0, cooc: Number(n.node.cooc) || 0 });
+          });
+        }
+        return { W, H, nodes, edges, showingFocus, pos };
+      }
+
+      const top = data && Array.isArray(data.nodes) ? data.nodes.slice(0, 32) : [];
+      if (top.length === 0) return { W, H, nodes: [], edges: [], showingFocus: false, pos: new Map() };
+      const rand = mapRandom(mapSeed(top.map((n) => n.term).join('|')));
+      const g = top.map((node, i) => {
+        const angle = (i / top.length) * Math.PI * 2 + rand() * 0.7;
+        const rr = 70 + rand() * 145;
+        return {
+          term: node.term,
+          x: W / 2 + Math.cos(angle) * rr,
+          y: H / 2 + Math.sin(angle) * rr * 0.43,
+          vx: 0, vy: 0, r: mapRadius(node), src: mapSourceOf(node), centerNode: false, node,
+        };
+      });
+      const index = new Map(g.map((n) => [n.term, n]));
+      const edges = (data.edges || []).filter((e) => index.has(e.a) && index.has(e.b)).slice(0, 180);
+      let temp = 1;
+      for (let step = 0; step < 130; step += 1) {
+        for (const n of g) { n.vx = 0; n.vy = 0; }
+        const k = Math.sqrt((W * H) / g.length) * 0.62;
+        for (let i = 0; i < g.length; i += 1) {
+          for (let j = i + 1; j < g.length; j += 1) {
+            const a = g[i]; const b = g[j];
+            let dx = a.x - b.x; let dy = a.y - b.y;
+            let d = Math.sqrt(dx * dx + dy * dy);
+            if (d < 0.5) { dx = (rand() - 0.5) * 2; dy = (rand() - 0.5) * 2; d = 1; }
+            const f = (k * k / Math.max(12, d)) * 0.026;
+            const ux = dx / d; const uy = dy / d;
+            a.vx += ux * f; a.vy += uy * f; b.vx -= ux * f; b.vy -= uy * f;
+          }
+        }
+        for (const e of edges) {
+          const a = index.get(e.a); const b = index.get(e.b);
+          const dx = b.x - a.x; const dy = b.y - a.y;
+          const d = Math.max(1, Math.sqrt(dx * dx + dy * dy));
+          const f = (d - k * 0.66) * 0.012 * (0.55 + (Number(e.strength) || 0) * 0.7);
+          const ux = dx / d; const uy = dy / d;
+          a.vx += ux * f; a.vy += uy * f; b.vx -= ux * f; b.vy -= uy * f;
+        }
+        for (const n of g) {
+          n.vx += (W / 2 - n.x) * 0.0035;
+          n.vy += (H / 2 - n.y) * 0.009;
+          const cap = 9 * temp;
+          n.vx = Math.max(-cap, Math.min(cap, n.vx * 0.64));
+          n.vy = Math.max(-cap, Math.min(cap, n.vy * 0.64));
+          n.x = Math.max(padX, Math.min(W - padX, n.x + n.vx * temp));
+          n.y = Math.max(padTop + n.r, Math.min(H - padBottom - n.r, n.y + n.vy * temp));
+        }
+        temp *= 0.975;
+      }
+      return { W, H, nodes: g, edges, showingFocus: false, pos: index };
+    }
+
+    function AbstractMapPanel({ tick }) {
+      const [open, setOpen] = useState(true);
+      const [focus, setFocus] = useState('');
+      const [draft, setDraft] = useState('');
+      const [data, setData] = useState(null);
+      const [phase, setPhase] = useState('idle');
+      const [error, setError] = useState('');
+      const [retry, setRetry] = useState(0);
+      const hadData = useRef(false);
+      const loadedFocus = useRef('');
+
+      useEffect(() => {
+        if (!open) return undefined;
+        let active = true;
+        const changed = loadedFocus.current !== focus;
+        if (changed) {
+          loadedFocus.current = focus;
+          hadData.current = false;
+          setData(null);
+        }
+        if (!hadData.current) setPhase('loading');
+        setError('');
+        let url;
+        const suffix = focus ? '?focus=' + encodeURIComponent(focus) : '';
+        try {
+          url = new URL(MAP_PATH + suffix, document.baseURI).toString();
+        } catch {
+          url = '/' + MAP_PATH + suffix;
+        }
+        fetch(url, { method: 'GET', credentials: 'same-origin', cache: 'no-store', headers: { accept: 'application/json' } })
+          .then((response) => response.json().catch(() => null).then((body) => ({ status: response.status, body })))
+          .then((result) => {
+            if (!active) return;
+            if (!result.body || result.body.ok !== true) {
+              setPhase(hadData.current ? 'ready' : 'error');
+              setError(result.body && result.body.message ? String(result.body.message) : 'HTTP ' + result.status);
+              return;
+            }
+            hadData.current = true;
+            setData(result.body);
+            setPhase('ready');
+          })
+          .catch((err) => {
+            if (!active || (err && err.name === 'AbortError')) return;
+            setPhase(hadData.current ? 'ready' : 'error');
+            setError(err instanceof Error ? err.message : String(err));
+          });
+        return () => { active = false; };
+      }, [open, focus, tick, retry]);
+
+      const layout = useMemo(() => mapLayout(data), [data]);
+      const stats = data && data.stats ? data.stats : null;
+      const center = data && data.center ? data.center : null;
+      const neighbors = data && Array.isArray(data.neighbors) ? data.neighbors : [];
+      const missingFocus = Boolean(data && data.missing);
+
+      const goFocus = (term) => {
+        const clean = String(term || '').trim();
+        setDraft(clean);
+        setFocus(clean);
+      };
+
+      const header = h('div', { className: 'dshmap-head', key: 'head' }, [
+        h('span', { className: 'dshmap-title', key: 'title' }, t('mapTitle')),
+        h('span', { className: 'dshmap-subtitle', key: 'sub' }, t('mapSubtitle')),
+        h('button', { className: 'dshmap-btn', key: 'toggle', type: 'button', onClick: () => setOpen((v) => !v), 'aria-expanded': open },
+          open ? t('mapClose') : t('mapOpen')),
+      ]);
+      const children = [header];
+
+      if (open) {
+        if (!data && (phase === 'loading' || phase === 'idle')) {
+          children.push(h('div', { className: 'dshmap-note-text', key: 'loading' }, t('mapLoading')));
+        } else if (!data && error) {
+          children.push(h('div', { className: 'dshorb-banner dshorb-bannerError', key: 'error', role: 'alert' }, [
+            h('div', { className: 'dshorb-bannerMain', key: 'main' }, error),
+            h('button', { className: 'dshmap-btn', key: 'retry', type: 'button', onClick: () => setRetry((v) => v + 1) }, t('retry')),
+          ]));
+        } else if (data) {
+          const legend = h('div', { className: 'dshmap-legend', key: 'legend' }, [
+            h('span', { key: 'wiki' }, [h('i', { className: 'dshmap-dot', style: { background: '#7dd3fc' }, key: 'd' }), t('mapSourceWiki')]),
+            h('span', { key: 'diary' }, [h('i', { className: 'dshmap-dot', style: { background: '#fbbf24' }, key: 'd' }), t('mapSourceDiary')]),
+            h('span', { key: 'note' }, [h('i', { className: 'dshmap-dot', style: { background: '#86efac' }, key: 'd' }), t('mapSourceNote')]),
+            h('span', { key: 'orbit' }, [h('i', { className: 'dshmap-dot', style: { background: '#c4b5fd' }, key: 'd' }), t('mapSourceOrbit')]),
+          ]);
+          children.push(h('div', { className: 'dshmap-body', key: 'body' }, [
+            stats ? h('div', { className: 'dshmap-meta', key: 'meta' }, [
+              h('span', { key: 'stats' }, t('mapStats', { sources: stats.sources, nodes: stats.nodes, edges: stats.edges })),
+              legend,
+            ]) : null,
+            h('form', { className: 'dshmap-form', key: 'form', onSubmit: (e) => { e.preventDefault(); goFocus(draft); } }, [
+              h('input', {
+                className: 'dshmap-input', key: 'input', type: 'text', value: draft,
+                onChange: (e) => setDraft(e.target.value), placeholder: t('mapFocusPlaceholder'),
+                'aria-label': t('mapFocusPlaceholder'),
+              }),
+              h('button', { className: 'dshmap-btn', key: 'see', type: 'submit' }, t('mapSee')),
+              focus ? h('button', { className: 'dshmap-btn', key: 'back', type: 'button', onClick: () => goFocus('') }, t('mapBack')) : null,
+            ]),
+            missingFocus ? h('div', { className: 'dshmap-note-text', key: 'missing' }, t('mapMissing', { term: data.focusRaw || focus })) : null,
+            center && !missingFocus ? h('div', { className: 'dshmap-focusLine', key: 'focus' },
+              '◎ ' + center.term + ' · 出现 ' + center.count + ' 次 / ' + center.docCount + ' 份记忆'
+              + (center.sources ? ' · ' + [center.sources.orbit ? t('mapSourceOrbit') + ' ' + center.sources.orbit : '', center.sources.wiki ? t('mapSourceWiki') + ' ' + center.sources.wiki : '', center.sources.diary ? t('mapSourceDiary') + ' ' + center.sources.diary : '', center.sources.note ? t('mapSourceNote') + ' ' + center.sources.note : ''].filter(Boolean).join(' · ') : '')
+            ) : null,
+            layout.nodes.length === 0 ? h('div', { className: 'dshmap-note-text', key: 'empty' }, t('mapEmpty')) : null,
+            layout.nodes.length > 0 ? h('div', { className: 'dshmap-canvas', key: 'canvas' },
+              h('svg', { className: 'dshmap-svg', viewBox: '0 0 ' + layout.W + ' ' + layout.H, role: 'img', 'aria-label': t('mapTitle') }, [
+                ...layout.edges.map((e, i) => {
+                  const a = layout.pos.get(e.a); const b = layout.pos.get(e.b);
+                  if (!a || !b) return null;
+                  return h('line', {
+                    key: 'e' + i, className: 'dshmap-edge', x1: a.x.toFixed(1), y1: a.y.toFixed(1), x2: b.x.toFixed(1), y2: b.y.toFixed(1),
+                    strokeOpacity: (layout.showingFocus ? 0.18 : 0.05) + Math.min(0.32, (Number(e.strength) || 0) * 0.46),
+                    strokeWidth: 0.8 + Math.min(1.1, Math.log2(2 + (Number(e.cooc) || 0)) * 0.22),
+                  });
+                }),
+                ...layout.nodes.map((n) => {
+                  const isCenter = Boolean(n.centerNode);
+                  const tooltip = n.term + ' · 出现 ' + (n.node.count || 0) + ' 次 · ' + (n.node.docCount || 0) + ' 份记忆';
+                  const label = n.term.length > 9 ? n.term.slice(0, 9) + '…' : n.term;
+                  return h('g', {
+                    key: 'n-' + n.term, transform: 'translate(' + n.x.toFixed(1) + ' ' + n.y.toFixed(1) + ')',
+                    role: 'button', tabIndex: 0, onClick: () => goFocus(isCenter ? '' : n.term),
+                    onKeyDown: (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); goFocus(isCenter ? '' : n.term); } },
+                  }, [
+                    h('title', { key: 'tip' }, tooltip),
+                    h('circle', { key: 'dot', className: 'dshmap-node dshmap-' + n.src + (isCenter ? ' dshmap-center' : ''), r: n.r.toFixed(1) }),
+                    h('text', { key: 'label', className: 'dshmap-label' + (isCenter ? ' dshmap-labelFocus' : ''), y: (n.r + 13).toFixed(1) }, label),
+                  ]);
+                }),
+              ]), null) : null,
+            layout.showingFocus && neighbors.length > 0 ? h('div', { className: 'dshmap-neighbors', key: 'neighbors' }, [
+              h('span', { className: 'dshmap-note-text', key: 'label' }, t('mapNeighbors') + '：'),
+              ...neighbors.slice(0, 14).map((n) => h('button', {
+                key: 'nb-' + n.term, type: 'button', className: 'dshmap-neighbor', onClick: () => goFocus(n.term),
+                title: '一起出现 ' + n.cooc + ' 次',
+              }, [h('b', { key: 'b' }, n.term), h('span', { key: 's' }, Math.round((Number(n.strength) || 0) * 100) + '%')])),
+            ]) : null,
+            h('div', { className: 'dshmap-note-text', key: 'disclaimer' }, t('mapDisclaimer') + ' ' + t('mapClick')),
+          ]));
+        }
+      }
+      return h('div', { className: 'dshmap-panel', key: 'map' }, children);
     }
 
     function OrbitPage() {
@@ -2000,7 +2364,7 @@ window.__ModuleLoader__.load({
 
       return h('div', { className: 'dshorb-page' }, [
         h('style', { key: 'css' }, CSS),
-        h('div', { className: 'dshorb-inner', key: 'inner' }, [header, banner, skyBlock, chips, searchBar, content].filter(Boolean)),
+        h('div', { className: 'dshorb-inner', key: 'inner' }, [header, banner, skyBlock, chips, searchBar, h(AbstractMapPanel, { key: 'map', tick: reloadToken }), content].filter(Boolean)),
       ]);
     }
 

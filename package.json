@@ -1,8 +1,16 @@
 {
   "name": "dsh-orbit-memory",
-  "version": "0.20.0",
-  "description": "Orbit memory for DeepSeek Harness: memories warm up when recalled, come back on schedule, need evidence to settle, shatter into nebula when contradicted, and reform with fresh evidence. Includes an interactive star-map sidebar.",
+  "version": "0.23.0",
+  "description": "Orbit memory for DeepSeek Harness: memories warm up when recalled, come back on schedule, need evidence to settle, shatter into nebula when contradicted, and reform with fresh evidence. Typed causal, corrective, and related links with reasons travel back along recall. Includes an interactive star-map sidebar and a read-only abstract concept map.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/baixiaomi-ai/orbit-memory.git"
+  },
+  "homepage": "https://github.com/baixiaomi-ai/orbit-memory#readme",
+  "bugs": {
+    "url": "https://github.com/baixiaomi-ai/orbit-memory/issues"
+  },
   "type": "module",
   "keywords": [
     "dsh-plugin",
@@ -35,6 +43,7 @@
     "locale/*.json",
     "icon.svg",
     "README.md",
+    "docs",
     "LICENSE"
   ],
   "dsh": {

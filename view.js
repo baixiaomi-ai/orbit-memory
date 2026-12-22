@@ -5,6 +5,7 @@
 // ticks the orbit, never writes the file, and returns no other data.
 import { readOrbitSnapshot } from './lib/orbit-data.js'
 import { readSkySnapshot } from './lib/sky-data.js'
+import { buildAbstractMap } from './lib/abstract-map.js'
 import { DEFAULT_DATA_DIR, DEFAULT_NEBULA_DIR } from './lib/store.js'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -13,6 +14,7 @@ export const name = 'orbit-view-host'
 
 const ROUTE = '/api/dsh-orbit-view/orbits'
 const SKY_ROUTE = '/api/dsh-orbit-view/sky'
+const MAP_ROUTE = '/api/dsh-orbit-view/map'
 
 function parseAuthority(authority) {
   try {
@@ -113,7 +115,7 @@ function makeHandler(getConnection, read, label) {
       return
     }
     try {
-      writeJson(res, 200, await read())
+      writeJson(res, 200, await read(req))
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       writeJson(res, 500, { ok: false, code: 'read-failed', route: label, message })
@@ -134,6 +136,15 @@ export function apply(ctx, config) {
     accessFile: skyAccessFile,
     starsFile: join(dirname(skyAccessFile), 'stars.json'),
   })
+  // 抽象地图：只读同句共现，供星图页里那张概念草图用。Map 不能直接 JSON 化。
+  const readMap = (req) => {
+    let focus = ''
+    try {
+      focus = new URL(req.url || '/', 'http://local').searchParams.get('focus') || ''
+    } catch {}
+    const map = buildAbstractMap({ worldDir, dataDir, focus })
+    return { ...map, adjacency: Object.fromEntries(map.adjacency) }
+  }
 
   ctx.inject(['webServer'], (sctx) => {
     // connection.admit reads connection.authentication on newer Hosts, so the
@@ -166,7 +177,13 @@ export function apply(ctx, config) {
         path: SKY_ROUTE,
         handler: makeHandler(getConnection, readSky, 'sky'),
       })
+      const disposeMap = server.register({
+        kind: 'exact',
+        path: MAP_ROUTE,
+        handler: makeHandler(getConnection, readMap, 'map'),
+      })
       return () => {
+        disposeMap()
         disposeSky()
         disposeOrbits()
       }
