@@ -1,14 +1,17 @@
 window.__ModuleLoader__.load({
-  id: 'dsh-orbit-memory',
+  id: '@dsh-local/view-e8722911-d47f-4a44-a8b5-845fe32073c1',
   factory(require) {
     const React = require('react');
     const h = React.createElement;
     const { useCallback, useEffect, useMemo, useRef, useState } = React;
 
-    const PANEL_ID = 'dsh-orbit-memory';
+    const PANEL_ID = 'view-e8722911-orbit';
     const BRIDGE_PATH = 'api/dsh-orbit-view/orbits';
     const SKY_PATH = 'api/dsh-orbit-view/sky';
     const MAP_PATH = 'api/dsh-orbit-view/map';
+    const ACCESS_PATH = 'api/dsh-orbit-view/access';
+    const LETTERS_PATH = 'api/dsh-orbit-view/letters';
+    const WORLD_PATH = 'api/dsh-orbit-view/world';
     const REFRESH_MS = 15000;
     const SKY_HEIGHT = 396;
     const MAX_WIDTH = 960;
@@ -53,7 +56,7 @@ window.__ModuleLoader__.load({
       zh: {
         panelLabel: '轨道记忆',
         title: '轨道记忆',
-        readOnly: '只读视图',
+        readOnly: '记忆只读 · 星系接入可改',
         autoRefresh: '每 15 秒自动刷新',
         updatedAt: '最近刷新 {time}',
         refresh: '刷新',
@@ -141,7 +144,7 @@ window.__ModuleLoader__.load({
       en: {
         panelLabel: 'Orbit memory',
         title: 'Orbit memory',
-        readOnly: 'Read-only view',
+        readOnly: 'Read-only memories · galaxy access editable',
         autoRefresh: 'Refreshes every 15 s',
         updatedAt: 'Updated {time}',
         refresh: 'Refresh',
@@ -310,11 +313,63 @@ window.__ModuleLoader__.load({
 
     // ---------- data ----------
 
-    function bridgeUrl() {
+    function withSessionQuery(pathname, sessionId, galaxyId) {
+      const params = new URLSearchParams();
+      if (sessionId) params.set('session', sessionId);
+      if (galaxyId) params.set('galaxy', galaxyId);
+      const query = params.toString();
+      return query ? pathname + '?' + query : pathname;
+    }
+
+    function bridgeUrl(sessionId, galaxyId) {
+      const pathname = withSessionQuery(BRIDGE_PATH, sessionId, galaxyId);
       try {
-        return new URL(BRIDGE_PATH, document.baseURI).toString();
+        return new URL(pathname, document.baseURI).toString();
       } catch {
-        return '/' + BRIDGE_PATH;
+        return '/' + pathname;
+      }
+    }
+
+    function accessUrl() {
+      try {
+        return new URL(ACCESS_PATH, document.baseURI).toString();
+      } catch {
+        return '/' + ACCESS_PATH;
+      }
+    }
+
+    async function postGalaxyAccess(payload) {
+      const response = await fetch(accessUrl(), {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { accept: 'application/json', 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok || !body || body.ok !== true) {
+        throw new Error(body && typeof body.message === 'string' && body.message !== ''
+          ? body.message
+          : 'HTTP ' + response.status);
+      }
+      return body;
+    }
+
+    function talkUrl(sessionId) {
+      const pathname = withSessionQuery(LETTERS_PATH, sessionId);
+      try {
+        return new URL(pathname, document.baseURI).toString();
+      } catch {
+        return '/' + pathname;
+      }
+    }
+
+    function worldUrl(sessionId, galaxyId) {
+      const pathname = withSessionQuery(WORLD_PATH, sessionId, galaxyId);
+      try {
+        return new URL(pathname, document.baseURI).toString();
+      } catch {
+        return '/' + pathname;
       }
     }
 
@@ -368,9 +423,23 @@ window.__ModuleLoader__.load({
     .dshorb-mainKind { color: var(--dsw-alias-label-secondary); }
     .dshorb-mainText { font-size: 12px; line-height: 1.45; color: var(--dsw-alias-label-primary); overflow-wrap: anywhere; }
     .dshorb-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.dshorb-item { display: flex; gap: 16px; justify-content: space-between; align-items: flex-start;
+.dshorb-item { display: flex; flex-direction: column; gap: 0; overflow: hidden;
   border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-2);
-  border-radius: var(--dsw-radius-lg); padding: 11px 14px; }
+  border-radius: var(--dsw-radius-lg); }
+.dshorb-itemSummary { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 9px 14px;
+  cursor: pointer; user-select: none; outline: none; }
+.dshorb-itemSummary:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.dshorb-itemSummary:focus-visible { box-shadow: inset 0 0 0 var(--dsw-focus-ring-width) var(--dsw-focus-ring-color); }
+.dshorb-chevron { flex: 0 0 auto; width: 12px; color: var(--dsw-alias-label-tertiary); font-size: 11px; text-align: center; }
+.dshorb-sessionBadge { flex: 0 1 auto; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; padding: 0 7px; font-size: 10px;
+  line-height: 17px; color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-1); }
+.dshorb-preview { flex: 1 1 120px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 12px; color: var(--dsw-alias-label-secondary); }
+.dshorb-summaryDue { flex: 0 0 auto; font-size: 11px; font-weight: 500; white-space: nowrap; }
+.dshorb-details { display: flex; flex-direction: column; gap: 8px; padding: 9px 14px 12px 34px;
+  border-top: 1px solid var(--dsw-alias-border-l1); }
+.dshorb-detailLabel { color: var(--dsw-alias-label-tertiary); font-size: 10px; letter-spacing: .04em; }
 .dshorb-main { min-width: 0; flex: 1 1 auto; display: flex; flex-direction: column; gap: 5px; }
 .dshorb-itemHead { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; color: var(--dsw-alias-label-tertiary);
   font-size: 11px; font-variant-numeric: tabular-nums; }
@@ -416,6 +485,8 @@ window.__ModuleLoader__.load({
 .dshorb-dueNone { color: var(--dsw-alias-label-tertiary); font-weight: 500; }
 .dshorb-dueFar { color: var(--dsw-alias-label-tertiary); font-weight: 500; white-space: normal; max-width: 180px; line-height: 1.35; }
 .dshorb-dueAt { color: var(--dsw-alias-label-quaternary); font-size: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dshorb-summaryDue.dshorb-dueValue { font-size: 12px; }
+.dshorb-summaryDue.dshorb-dueSoon { color: #f5c27a; }
 .dshorb-empty { border: 1px dashed var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-lg);
   padding: 26px 16px; display: flex; flex-direction: column; gap: 4px; align-items: center; text-align: center; }
 .dshorb-emptyTitle { color: var(--dsw-alias-label-secondary); font-size: 13px; font-weight: 500; }
@@ -456,8 +527,10 @@ window.__ModuleLoader__.load({
 .dshsky-moon { position: absolute; width: 3px; height: 3px; border-radius: 50%; will-change: left, top;
   box-shadow: 0 0 4px currentColor; }
 .dshsky-links { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 1; }
-.dshsky-link { stroke: #8fd3ff; stroke-opacity: .6; stroke-width: 1.25; vector-effect: non-scaling-stroke; }
-.dshsky-linkNebula { stroke: #c9a6ff; stroke-opacity: .85; stroke-width: 1.5; stroke-dasharray: 4 3; }
+  .dshsky-link { stroke: #8fd3ff; stroke-opacity: .6; stroke-width: 1.25; vector-effect: non-scaling-stroke; }
+  .dshsky-linkNebula { stroke: #c9a6ff; stroke-opacity: .85; stroke-width: 1.5; stroke-dasharray: 4 3; }
+  .dshsky-linkCause { stroke: #ffc26e; stroke-opacity: .78; stroke-width: 1.45; }
+  .dshsky-linkCorrects { stroke: #c7b3ff; stroke-opacity: .82; stroke-width: 1.35; stroke-dasharray: 2 3; }
 .dshsky-star, .dshsky-ring, .dshsky-sun, .dshsky-sunText, .dshsky-label, .dshsky-hint,
 .dshsky-tail, .dshsky-moon { pointer-events: none; }
 .dshsky-nebula { position: absolute; border-radius: 50%; pointer-events: auto; cursor: grab; touch-action: none;
@@ -539,7 +612,12 @@ window.__ModuleLoader__.load({
 .dshsky-detailSection { border-top: 1px solid var(--dsw-alias-border-l1); padding-top: 5px; display: flex;
   flex-direction: column; gap: 4px; }
 .dshsky-detailSectionTitle { font-size: 10px; color: var(--dsw-alias-label-tertiary); letter-spacing: .03em; }
-.dshsky-detailLinks { display: flex; flex-wrap: wrap; gap: 4px; }
+  .dshsky-detailLinks { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+  .dshsky-detailLinkRow { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; max-width: 100%; }
+  .dshsky-detailLinkWhy { font-size: 10px; line-height: 1.45; color: var(--dsw-alias-label-secondary);
+    overflow-wrap: anywhere; white-space: pre-wrap; padding-left: 2px; }
+  .dshsky-detailLinkCause { border-color: rgba(255, 183, 94, .62); color: #ffc26e; }
+  .dshsky-detailLinkCorrects { border-color: rgba(185, 156, 255, .62); color: #c7b3ff; }
 .dshsky-detailLink { border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1);
   border-radius: 999px; padding: 0 7px; font-size: 10px; line-height: 17px; color: var(--dsw-alias-label-secondary);
   font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -557,6 +635,18 @@ window.__ModuleLoader__.load({
   border-left: 2px solid var(--dsw-alias-border-l2); }
 .dshsky-detailHistoryText { font-size: 11px; line-height: 1.4; color: var(--dsw-alias-label-primary);
   overflow-wrap: anywhere; white-space: pre-wrap; }
+.dshsky-detailSpiral { display: flex; flex-direction: column; gap: 5px; }
+.dshsky-spiralRing { display: flex; flex-direction: column; gap: 2px; padding: 3px 0 4px 8px;
+  border-left: 2px solid rgba(255, 183, 94, .62); }
+.dshsky-spiralRing:first-child { border-left-color: #ffc26e; }
+.dshsky-spiralRingHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 7px; font-size: 10px;
+  color: var(--dsw-alias-label-tertiary); font-variant-numeric: tabular-nums; }
+.dshsky-spiralRingNo { color: #ffc26e; font-weight: 600; }
+.dshsky-spiralRingWhy { font-size: 10px; line-height: 1.4; color: var(--dsw-alias-label-secondary);
+  overflow-wrap: anywhere; white-space: pre-wrap; }
+.dshsky-spiralRingText { font-size: 11px; line-height: 1.45; color: var(--dsw-alias-label-primary);
+  overflow-wrap: anywhere; white-space: pre-wrap; }
+.dshsky-spiralRingText::before { content: '↳ '; color: var(--dsw-alias-label-quaternary); }
 .dshsky-detailTraceSummary { font-size: 10px; line-height: 1.4; color: var(--dsw-alias-label-secondary);
   font-variant-numeric: tabular-nums; }
 .dshsky-detailTrace { display: flex; flex-direction: column; gap: 3px; }
@@ -611,7 +701,6 @@ window.__ModuleLoader__.load({
 @media (max-width: 900px) { .dshorb-page { padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); } }
 @media (max-width: 560px) {
   .dshorb-page { padding: 14px 12px calc(14px + env(safe-area-inset-bottom)); }
-  .dshorb-item { flex-direction: column; gap: 8px; }
   .dshorb-due { align-items: flex-start; text-align: left; min-width: 0; flex-direction: row; flex-wrap: wrap;
     align-items: baseline; gap: 2px 8px; }
   .dshsky-hint { left: 8px; right: 8px; font-size: 10px; line-height: 1.25; max-height: 42px; overflow: hidden; }
@@ -623,6 +712,272 @@ window.__ModuleLoader__.load({
   .dshsky-detail { left: 8px; right: 8px; top: auto; bottom: 38px; width: auto; max-height: 50%; }
   .dshmap-subtitle { display: none; }
 }
+.dshgal-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px;
+  border: 1px solid var(--dsw-alias-border-secondary, rgba(128,128,128,.24)); border-radius: 10px; }
+.dshgal-summary { flex: 1 1 260px; min-width: 0; }
+.dshgal-name { font-weight: 600; }
+.dshgal-muted { opacity: .68; font-size: 12px; }
+.dshgal-btn { cursor: pointer; padding: 5px 10px; border-radius: 8px; font: inherit;
+  border: 1px solid var(--dsw-alias-border-secondary, rgba(128,128,128,.28));
+  background: transparent; color: inherit; }
+.dshgal-btnPrimary { border-color: rgba(121, 105, 230, .6); background: rgba(121, 105, 230, .12); }
+.dshgal-btn:disabled { cursor: default; opacity: .45; }
+.dshgal-panel { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 10px;
+  background: rgba(128,128,128,.06); border: 1px solid var(--dsw-alias-border-secondary, rgba(128,128,128,.2)); }
+.dshgal-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.dshgal-section { font-size: 12px; font-weight: 600; opacity: .86; margin-top: 2px; }
+.dshgal-list { display: flex; flex-direction: column; gap: 6px; }
+.dshgal-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.10); }
+.dshgal-itemCurrent { border-color: rgba(121, 105, 230, .55); background: rgba(121, 105, 230, .08); }
+.dshgal-itemInfo { min-width: 0; flex: 1 1 auto; }
+.dshgal-badge { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-size: 11px; background: rgba(121, 105, 230, .24); }
+.dshgal-field { display: flex; flex-direction: column; gap: 3px; flex: 1 1 180px; min-width: 140px; font-size: 12px; }
+.dshgal-input, .dshgal-select { width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 7px;
+  border: 1px solid var(--dsw-alias-border-secondary, rgba(128,128,128,.28)); background: transparent; color: inherit; font: inherit; }
+.dshgal-select option { color: #222; background: #fff; }
+.dshgal-error { color: #c44; font-size: 12px; }
+.dshgal-note { font-size: 12px; opacity: .72; line-height: 1.55; }
+.dshtalk-wrap { display: flex; flex-direction: column; gap: 14px; padding: 16px 18px; border-radius: 16px;
+  border: 1px solid rgba(145,132,255,.28); color: inherit;
+  background: radial-gradient(circle at 92% 4%, rgba(145,120,255,.13), transparent 34%), radial-gradient(circle at 4% 100%, rgba(255,188,105,.06), transparent 36%), rgba(128,128,128,.035);
+  box-shadow: 0 8px 28px rgba(25,20,70,.10); }
+.dshtalk-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px 16px; }
+.dshtalk-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.dshtalk-star { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 50%; font-size: 17px; color: #ffe0a3;
+  background: radial-gradient(circle at 38% 34%, rgba(255,244,206,.34), rgba(232,164,92,.10) 55%, transparent 74%); box-shadow: inset 0 0 0 1px rgba(255,205,135,.27), 0 0 18px rgba(232,164,92,.15); }
+.dshtalk-title { font-size: 16px; font-weight: 650; letter-spacing: .04em; line-height: 1.35; }
+.dshtalk-sub { font-size: 11px; opacity: .62; margin-top: 2px; line-height: 1.45; overflow-wrap: anywhere; }
+.dshtalk-counts { display: flex; flex-wrap: wrap; gap: 6px; }
+.dshtalk-pill { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 11px; line-height: 1.55;
+  border: 1px solid rgba(128,128,128,.20); background: rgba(128,128,128,.07); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dshtalk-pill.has-wait { color: #ffd38a; border-color: rgba(255,190,110,.30); background: rgba(232,164,92,.09); }
+.dshtalk-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 11px; background: rgba(0,0,0,.15); border: 1px solid rgba(128,128,128,.16); width: fit-content; max-width: 100%; overflow-x: auto; }
+.dshtalk-tab { appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600;
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 8px; white-space: nowrap; opacity: .64; transition: background .16s ease, opacity .16s ease, box-shadow .16s ease; }
+.dshtalk-tab:hover { opacity: 1; background: rgba(128,128,128,.08); }
+.dshtalk-tab.is-active { opacity: 1; color: #f1edff; background: linear-gradient(135deg, rgba(139,124,246,.32), rgba(118,101,235,.18)); box-shadow: inset 0 0 0 1px rgba(167,154,255,.23), 0 2px 10px rgba(30,20,90,.13); }
+.dshtalk-tab:focus-visible, .dshtalk-threadTab:focus-visible, .dshtalk-wrap button:focus-visible { outline: 2px solid #9b8df5; outline-offset: 2px; }
+.dshtalk-tabBadge { display: inline-grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; font-size: 10px; color: #2a1a08; background: #ffd38a; }
+.dshtalk-pane { display: flex; flex-direction: column; gap: 12px; }
+.dshtalk-readonly { font-size: 11px; line-height: 1.6; padding: 7px 11px; border-radius: 9px; border: 1px dashed rgba(128,128,128,.26); background: rgba(128,128,128,.045); opacity: .82; overflow-wrap: anywhere; }
+.dshtalk-sectionTitle { font-size: 12px; font-weight: 650; opacity: .70; letter-spacing: .03em; margin-top: 2px; line-height: 1.5; }
+.dshtalk-feed { display: flex; flex-direction: column; gap: 8px; }
+.dshtalk-post { display: flex; flex-direction: column; gap: 5px; padding: 10px 12px; border-radius: 11px; border: 1px solid rgba(128,128,128,.17); background: rgba(128,128,128,.04); }
+.dshtalk-postHead { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; }
+.dshtalk-author { font-size: 12px; font-weight: 650; color: #bfb2ff; }
+.dshtalk-mine { font-size: 10px; line-height: 1.5; padding: 1px 6px; border-radius: 999px; color: #ffd38a; background: rgba(232,164,92,.11); border: 1px solid rgba(255,190,110,.16); }
+.dshtalk-time { margin-left: auto; font-size: 10px; opacity: .46; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dshtalk-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.68; }
+.dshtalk-starRow { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 9px; padding-top: 7px; margin-top: 1px; border-top: 1px dashed rgba(128,128,128,.17); font-size: 11px; line-height: 1.5; }
+.dshtalk-starTotal { font-weight: 650; color: #ffd38a; white-space: nowrap; }
+.dshtalk-starBreak { opacity: .57; overflow-wrap: anywhere; }
+.dshtalk-roster { padding: 10px 12px; border-radius: 11px; border: 1px solid rgba(128,128,128,.17); background: rgba(128,128,128,.03); font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }
+.dshtalk-empty { display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 16px 14px; text-align: center; border: 1px dashed rgba(128,128,128,.27); border-radius: 11px; font-size: 12px; line-height: 1.65; opacity: .72; }
+.dshtalk-quota { display: flex; flex-direction: column; gap: 6px; padding: 11px 13px; border-radius: 12px; border: 1px solid rgba(255,190,110,.18);
+  background: radial-gradient(circle at 100% 0, rgba(255,190,110,.08), transparent 46%), rgba(232,164,92,.035); }
+.dshtalk-quotaTitle { font-size: 12px; font-weight: 650; color: #ffd9a4; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.dshtalk-quotaBar { height: 4px; border-radius: 999px; overflow: hidden; background: rgba(128,128,128,.16); }
+.dshtalk-quotaFill { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#e8a45c,#ffe1a8); transition: width .25s ease; }
+.dshtalk-threads { display: flex; flex-wrap: wrap; gap: 8px; }
+.dshtalk-threadTab { appearance: none; -webkit-appearance: none; cursor: pointer; color: inherit; font: inherit; text-align: left; display: flex; flex-direction: column; gap: 2px; max-width: 220px; padding: 8px 11px; border-radius: 10px; position: relative;
+  border: 1px solid rgba(128,128,128,.20); background: rgba(128,128,128,.045); transition: border-color .16s ease, background .16s ease; }
+.dshtalk-threadTab:hover { border-color: rgba(154,140,250,.46); }
+.dshtalk-threadTab.is-active { border-color: rgba(154,140,250,.62); background: rgba(139,124,246,.11); }
+.dshtalk-threadName { font-size: 12px; font-weight: 650; line-height: 1.45; overflow-wrap: anywhere; }
+.dshtalk-threadLast { font-size: 10px; opacity: .48; line-height: 1.45; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dshtalk-wait { position: absolute; top: -7px; right: -5px; padding: 0 5px; border-radius: 999px; font-size: 9px; line-height: 1.6; color: #2a1a08; background: #ffd38a; box-shadow: 0 1px 5px rgba(0,0,0,.16); }
+.dshtalk-thread { display: flex; flex-direction: column; gap: 9px; padding: 12px; border-radius: 12px; border: 1px solid rgba(128,128,128,.17); background: rgba(128,128,128,.028); }
+.dshtalk-threadHead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; font-weight: 650; line-height: 1.5; }
+.dshtalk-status { font-size: 10px; font-weight: 400; padding: 1px 7px; border-radius: 999px; opacity: .72; background: rgba(128,128,128,.13); }
+.dshtalk-messages { display: flex; flex-direction: column; gap: 8px; }
+.dshtalk-msg { display: flex; flex-direction: column; gap: 4px; max-width: min(86%, 680px); padding: 9px 12px; border-radius: 12px; border: 1px solid rgba(128,128,128,.17); }
+.dshtalk-msgIn { align-self: flex-start; border-color: rgba(116,198,157,.24); background: rgba(116,198,157,.055); border-top-left-radius: 4px; }
+.dshtalk-msgOut { align-self: flex-end; border-color: rgba(139,124,246,.27); background: rgba(139,124,246,.075); border-top-right-radius: 4px; }
+.dshtalk-msgMeta { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 10px; opacity: .54; line-height: 1.5; }
+.dshtalk-msgIn .dshtalk-msgMeta { color: #8ed6b1; }
+.dshtalk-msgOut .dshtalk-msgMeta { color: #bfb2ff; }
+.dshtalk-replied { font-size: 10px; opacity: .5; line-height: 1.45; }
+.dshtalk-foot { font-size: 11px; line-height: 1.68; opacity: .52; padding: 1px 2px 0; }
+@media (max-width: 620px) {
+  .dshtalk-wrap { padding: 13px 12px; gap: 11px; }
+  .dshtalk-msg { max-width: 96%; }
+  .dshtalk-tab { padding: 7px 10px; }
+  .dshtalk-time { margin-left: 0; }
+}
+
+.dshuniv { display: flex; flex-direction: column; gap: 14px; }
+.dshuniv-hero { position: relative; overflow: hidden; padding: 20px 22px 18px; border-radius: 16px;
+  border: 1px solid rgba(128,128,128,.24);
+  background: radial-gradient(circle at 88% 14%, rgba(139,124,246,.22), transparent 38%), radial-gradient(circle at 12% 120%, rgba(82,166,255,.12), transparent 46%), rgba(128,128,128,.05); }
+.dshuniv-kicker { font-size: 11px; letter-spacing: .18em; color: #a99bf5; font-weight: 600; margin-bottom: 4px; }
+.dshuniv-title { margin: 0; font-size: 22px; line-height: 1.3; font-weight: 650; letter-spacing: .01em; }
+.dshuniv-counts { margin-top: 5px; font-size: 13px; color: var(--dsw-alias-label-secondary, inherit); font-variant-numeric: tabular-nums; opacity: .86; }
+.dshuniv-lead { margin-top: 9px; max-width: 620px; font-size: 12px; line-height: 1.65; color: var(--dsw-alias-label-tertiary, inherit); }
+.dshuniv-lock { margin-top: 10px; padding: 8px 10px; border-radius: 8px; font-size: 12px; line-height: 1.6;
+  background: rgba(232,164,92,.10); border: 1px solid rgba(232,164,92,.26); color: #d9a25d; }
+.dshuniv-here { font-size: 11px; color: #e9b86e; white-space: nowrap; }
+.dshuniv-sigil { display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 2px; }
+.dshuniv-sigilStar { display: block; width: 8px; height: 8px; border-radius: 50%; flex: none;
+  background: #b7a9ff; box-shadow: 0 0 10px 2px rgba(155,141,245,.55); }
+.dshuniv-sigilStar:nth-child(2) { background: #ffd38a; box-shadow: 0 0 10px 2px rgba(255,196,110,.48); }
+.dshuniv-sigilStar:nth-child(3) { background: #8fd8ff; box-shadow: 0 0 10px 2px rgba(112,196,255,.50); }
+.dshuniv-sigilStar:nth-child(4) { background: #ff9fc8; box-shadow: 0 0 10px 2px rgba(255,143,194,.46); }
+.dshuniv-sigilStar:nth-child(n+5) { background: #a9e8c8; box-shadow: 0 0 9px 1px rgba(142,224,185,.42); }
+.dshuniv-sigil-single .dshuniv-sigilStar { width: 15px; height: 15px; box-shadow: 0 0 16px 4px rgba(155,141,245,.55); }
+.dshuniv-sigil-binary { gap: 5px; }
+.dshuniv-sigil-binary .dshuniv-sigilStar { width: 13px; height: 13px; }
+.dshuniv-empty { padding: 26px 18px; text-align: center; border: 1px dashed rgba(128,128,128,.32); border-radius: 14px;
+  font-size: 13px; color: var(--dsw-alias-label-secondary, inherit); }
+.dshuniv-note { font-size: 11px; line-height: 1.6; opacity: .58; padding: 0 2px; }
+.dshuniv-detailBar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.dshuniv-back { appearance: none; cursor: pointer; padding: 5px 11px; border-radius: 8px; font: inherit; color: inherit;
+  border: 1px solid rgba(128,128,128,.30); background: rgba(128,128,128,.07); }
+.dshuniv-back:hover { border-color: rgba(149,134,255,.62); background: rgba(139,124,246,.10); }
+.dshuniv-back:focus-visible { outline: 2px solid #9b8df5; outline-offset: 2px; }
+.dshuniv-crumb { font-size: 12px; opacity: .68; }
+.dshuniv-detailHead { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 14px 16px; border-radius: 14px;
+  border: 1px solid rgba(128,128,128,.24);
+  background: radial-gradient(circle at 92% 10%, rgba(139,124,246,.20), transparent 38%), rgba(128,128,128,.045); }
+.dshuniv-detailInfo { flex: 1 1 280px; min-width: 0; }
+.dshuniv-detailKicker { font-size: 11px; letter-spacing: .06em; color: #b7a9ff; margin-bottom: 2px; }
+.dshuniv-detailName { font-size: 18px; font-weight: 650; line-height: 1.4; overflow-wrap: anywhere; }
+.dshuniv-detailStars { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.dshuniv-starPill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 12px;
+  background: rgba(128,128,128,.11); border: 1px solid rgba(128,128,128,.22); }
+.dshuniv-starPill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #b7a9ff; box-shadow: 0 0 7px rgba(155,141,245,.6); }
+.dshuniv-detailMeta { margin-top: 7px; font-size: 12px; line-height: 1.55; opacity: .68; overflow-wrap: anywhere; }
+.dshuniv-stage { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; gap: 8px; min-height: 318px; padding: 18px 22px 22px; border-radius: 28px; color: #ece9ff;
+  border: 1.5px solid rgba(164,149,255,.36);
+  background: radial-gradient(ellipse at 18% 26%, rgba(87,70,177,.36), transparent 44%), radial-gradient(ellipse at 86% 78%, rgba(48,126,184,.18), transparent 46%), radial-gradient(circle at 55% 46%, rgba(159,141,255,.10), transparent 35%), linear-gradient(155deg, #191631 0%, #121126 52%, #15142d 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.065), inset 0 0 42px rgba(106,88,211,.07), 0 14px 36px rgba(18,13,55,.20);
+  transition: min-height .38s ease, padding .38s ease; }
+.dshuniv-stage::before { content: ''; position: absolute; inset: 9px; z-index: 0; border-radius: 21px; pointer-events: none;
+  border: 1px solid rgba(185,173,255,.105); box-shadow: inset 0 0 30px rgba(152,135,255,.035); }
+.dshuniv-stage.has-selected { min-height: 374px; padding-bottom: 18px; }
+.dshuniv-stageHead { position: relative; z-index: 3; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 14px; }
+.dshuniv-stageKicker { font-size: 11px; font-weight: 600; letter-spacing: .18em; color: #b9adff; line-height: 1.5; }
+.dshuniv-stageHint { font-size: 11px; line-height: 1.5; opacity: .55; letter-spacing: .02em; }
+.dshuniv-stageSky { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.dshuniv-stageSky::before { content: ''; position: absolute; inset: 0;
+  background-image: radial-gradient(circle at 16% 62%, rgba(193,183,255,.22) 0 1px, transparent 1.5px), radial-gradient(circle at 74% 28%, rgba(193,183,255,.16) 0 1.2px, transparent 1.8px), radial-gradient(circle at 47% 84%, rgba(193,183,255,.14) 0 1px, transparent 1.5px); background-size: 173px 151px, 211px 197px, 137px 163px; }
+.dshuniv-stageSky i { position: absolute; width: var(--speck-size, 1px); height: var(--speck-size, 1px); border-radius: 50%; background: #e6e0ff; opacity: .35; box-shadow: 0 0 6px rgba(190,180,255,.65); animation: dshTwinkle 4.8s ease-in-out infinite; animation-delay: var(--speck-delay, 0s); }
+@keyframes dshTwinkle { 0%, 100% { opacity: .16; transform: scale(.82); } 50% { opacity: .82; transform: scale(1.18); } }
+@keyframes dshFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes dshOrbit { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+.dshuniv-worlds { position: relative; z-index: 2; flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 20px 28px; padding: 22px 18px 16px; transition: gap .35s ease, padding .35s ease; }
+.dshuniv-worlds.is-focus { gap: 12px 18px; padding-top: 38px; padding-bottom: 32px; }
+.dshuniv-worldSlot { display: flex; align-items: center; justify-content: center; min-width: 0; }
+.dshuniv-world { --world-hue: 38; position: relative; appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: #ece9ff; font: inherit; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 166px; max-width: 218px; padding: 4px 10px 6px; border-radius: 22px; text-align: center;
+  transform: scale(1); opacity: 1; filter: saturate(1); transform-origin: center center;
+  transition: transform .38s cubic-bezier(.2,.8,.2,1), opacity .32s ease, filter .32s ease; }
+.dshuniv-world:hover:not(:disabled):not(.is-selected) { transform: translateY(-4px) scale(1.035); }
+.dshuniv-world:focus-visible { outline: 2px solid hsl(var(--world-hue), 90%, 76%); outline-offset: 3px; }
+.dshuniv-world:disabled { cursor: default; opacity: .66; }
+.dshuniv-world.is-selected { transform: scale(1.34); z-index: 4; }
+.dshuniv-world.is-dim { transform: scale(.80); opacity: .36; filter: saturate(.5); }
+.dshuniv-world.is-dim:hover:not(:disabled) { opacity: .9; filter: saturate(.9); transform: scale(.93); }
+.dshuniv-worldArt { position: relative; display: grid; place-items: center; width: 164px; height: 164px; flex: none; animation: dshFloat 6.4s ease-in-out infinite; }
+.dshuniv-worldSlot:nth-child(2n) .dshuniv-worldArt { animation-delay: -2.1s; animation-duration: 7.2s; }
+.dshuniv-worldSlot:nth-child(3n) .dshuniv-worldArt { animation-delay: -4.1s; animation-duration: 6.9s; }
+.dshuniv-worldGlow { position: absolute; inset: 14px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 45% 43%, hsla(var(--world-hue), 96%, 82%, .32), hsla(var(--world-hue), 86%, 64%, .12) 42%, transparent 72%); filter: blur(3px); transition: opacity .3s ease; }
+.dshuniv-world.is-selected .dshuniv-worldGlow { opacity: 1; filter: blur(1px); background: radial-gradient(circle at 45% 43%, hsla(var(--world-hue), 96%, 84%, .43), hsla(var(--world-hue), 88%, 66%, .17) 44%, transparent 74%); }
+.dshuniv-worldRings { position: absolute; inset: 4px; display: block; border-radius: 50%; pointer-events: none; animation: dshOrbit 38s linear infinite; }
+.dshuniv-worldRings i { position: absolute; display: block; box-sizing: border-box; border-radius: 50%; border: 1px solid hsla(var(--world-hue), 92%, 79%, .30); box-shadow: 0 0 7px hsla(var(--world-hue), 88%, 70%, .07); }
+.dshuniv-ringOne { inset: 5px 14px 7px 13px; transform: rotate(-28deg); border-color: hsla(var(--world-hue), 96%, 82%, .44) !important; }
+.dshuniv-ringTwo { inset: 22px 1px 20px 3px; transform: rotate(32deg); border-color: hsla(var(--world-hue), 92%, 79%, .25) !important; }
+.dshuniv-ringThree { inset: 37px 22px 34px 24px; transform: rotate(-8deg); border-style: dashed !important; border-color: hsla(var(--world-hue), 92%, 82%, .24) !important; }
+.dshuniv-worldPetals { position: absolute; inset: 16px; display: block; border-radius: 50%; pointer-events: none; }
+.dshuniv-worldPetals i { position: absolute; left: 50%; top: 50%; width: 41px; height: 41px; margin: -20.5px; border-radius: 50%; box-sizing: border-box;
+  border: 1px solid hsla(var(--world-hue), 92%, 82%, .26);
+  background: radial-gradient(circle at 36% 30%, hsla(var(--world-hue), 98%, 91%, .70), hsla(var(--world-hue), 86%, 68%, .34) 42%, hsla(var(--world-hue), 78%, 48%, .10) 67%, transparent 73%);
+  box-shadow: inset 0 0 8px hsla(var(--world-hue), 90%, 75%, .28), 0 0 13px hsla(var(--world-hue), 88%, 64%, .14); }
+.dshuniv-worldPetals i:nth-child(1) { transform: rotate(-18deg) translate(30px) rotate(18deg); }
+.dshuniv-worldPetals i:nth-child(2) { transform: rotate(38deg) translate(32px) rotate(-38deg); }
+.dshuniv-worldPetals i:nth-child(3) { transform: rotate(96deg) translate(29px) rotate(-96deg); }
+.dshuniv-worldPetals i:nth-child(4) { transform: rotate(156deg) translate(32px) rotate(-156deg); }
+.dshuniv-worldPetals i:nth-child(5) { transform: rotate(216deg) translate(29px) rotate(-216deg); }
+.dshuniv-worldPetals i:nth-child(6) { transform: rotate(274deg) translate(31px) rotate(-274deg); }
+.dshuniv-worldHeart { position: absolute; width: 52px; height: 52px; border-radius: 50%; pointer-events: none; border: 1px solid hsla(var(--world-hue), 100%, 86%, .52); box-shadow: 0 0 18px hsla(var(--world-hue), 95%, 72%, .26), inset 0 0 13px hsla(var(--world-hue), 95%, 72%, .13); }
+.dshuniv-worldSeed { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: hsl(var(--world-hue), 82%, 82%); box-shadow: 0 0 12px hsla(var(--world-hue), 92%, 72%, .8); }
+.dshuniv-worldStars { position: absolute; left: 50%; top: 50%; width: 0; height: 0; display: block; pointer-events: none; }
+.dshuniv-worldStar { position: absolute; left: -6px; top: -6px; display: block; width: 12px; height: 12px; border-radius: 50%;
+  background: radial-gradient(circle at 34% 31%, #fff, hsl(var(--star-hue), 96%, 81%) 32%, hsl(var(--star-hue), 88%, 61%) 69%, hsla(var(--star-hue), 84%, 40%, .88) 100%);
+  box-shadow: 0 0 7px hsla(var(--star-hue), 96%, 74%, .88), 0 0 17px hsla(var(--star-hue), 94%, 66%, .46);
+  transform: rotate(var(--star-angle)) translateX(var(--star-radius)) rotate(calc(-1 * var(--star-angle))); }
+.dshuniv-world:not(.is-selected) .dshuniv-worldStar { animation: dshTwinkle 3.8s ease-in-out infinite; animation-delay: calc(var(--star-index, 0) * -.55s); }
+.dshuniv-worldName { margin-top: 3px; max-width: 100%; font-size: 15px; line-height: 1.4; font-weight: 650; letter-spacing: .015em; overflow-wrap: anywhere; text-shadow: 0 1px 10px rgba(8,5,30,.55); }
+.dshuniv-worldStarsNames { max-width: 100%; font-size: 11px; line-height: 1.52; color: hsl(var(--world-hue), 82%, 81%); overflow-wrap: anywhere; opacity: .96; }
+.dshuniv-worldMeta { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 7px; font-size: 10px; line-height: 1.5; opacity: .58; font-variant-numeric: tabular-nums; }
+.dshuniv-worldOpen { margin-top: 3px; font-size: 10px; line-height: 1.5; color: #c7bdff; opacity: .78; transition: color .2s ease, opacity .2s ease; }
+.dshuniv-world:hover .dshuniv-worldOpen, .dshuniv-world.is-selected .dshuniv-worldOpen { opacity: 1; color: #ffe0a3; }
+.dshuniv-stageBack { align-self: flex-start; position: relative; z-index: 4; appearance: none; -webkit-appearance: none; cursor: pointer; color: #ece9ff; font: inherit; font-size: 12px; line-height: 1.5; padding: 6px 13px; border-radius: 999px; border: 1px solid rgba(190,180,255,.28); background: rgba(255,255,255,.055); transition: background .16s ease, border-color .16s ease; }
+.dshuniv-stageBack:hover { background: rgba(139,124,246,.17); border-color: rgba(190,180,255,.55); }
+.dshuniv-stageBack:focus-visible { outline: 2px solid #b9adff; outline-offset: 2px; }
+.dshuniv--detail { gap: 12px; }
+.dshuniv--detail .dshuniv-detailHead { animation: dshDetailIn .34s ease both; }
+@keyframes dshDetailIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .dshuniv-stageSky i, .dshuniv-worldArt, .dshuniv-worldRings, .dshuniv-world:not(.is-selected) .dshuniv-worldStar, .dshuniv--detail .dshuniv-detailHead { animation: none !important; }
+  .dshuniv-world, .dshuniv-stage { transition: none; }
+}
+
+.dshworld-wrap { display: flex; flex-direction: column; gap: 10px; padding: 13px 16px; border-radius: 14px;
+  border: 1px solid rgba(142,181,255,.24); background: linear-gradient(120deg, rgba(53,92,142,.14), rgba(93,74,143,.10)); }
+.dshworld-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
+.dshworld-title { display: flex; align-items: center; gap: 8px; font-weight: 650; letter-spacing: .04em; }
+.dshworld-sub { font-size: 11px; opacity: .66; line-height: 1.5; margin-top: 2px; overflow-wrap: anywhere; }
+.dshworld-btn { cursor: pointer; padding: 6px 13px; border-radius: 999px; font: inherit; font-size: 12px; color: #e9efff;
+  border: 1px solid rgba(164,190,255,.42); background: rgba(111,146,220,.15); }
+.dshworld-btn:hover { background: rgba(131,157,239,.26); }
+.dshworld-sky { display: flex; gap: 8px 20px; flex-wrap: wrap; align-items: center; padding: 10px 12px; border-radius: 11px;
+  background: rgba(16,27,47,.36); border: 1px solid rgba(165,190,255,.14); font-size: 12px; }
+.dshworld-seasonMark { font-size: 21px; line-height: 1; margin-right: 6px; vertical-align: -3px; }
+.dshworld-kv { display: inline-flex; gap: 6px; align-items: baseline; }
+.dshworld-kv b { font-weight: 600; color: #ebf2ff; }
+.dshworld-kv span { color: #a9bdd8; }
+.dshworld-note { font-size: 11px; line-height: 1.6; opacity: .62; }
+.dshworld-console { border: 1px solid rgba(165,190,255,.18); border-radius: 12px; overflow: visible; padding: 4px 12px 12px;
+  background: rgba(12,18,31,.38); }
+.dshworld-error { color: #ffb4aa; font-size: 12px; }
+
+/* 1.8.0 · one galaxy workbench: identity, world and orbit share tabs instead of stacking cards. */
+.dshuniv--detail .dshuniv-stage.has-selected { min-height: 306px; padding-top: 12px; padding-bottom: 12px; }
+.dshuniv--detail .dshuniv-worlds.is-focus { padding-top: 14px; padding-bottom: 14px; }
+.dshdeck { overflow: hidden; border: 1px solid rgba(128,128,128,.24); border-radius: 18px;
+  background: radial-gradient(circle at 92% 0%, rgba(139,124,246,.16), transparent 35%), rgba(128,128,128,.035); }
+.dshdeck > .dshuniv-detailHead { border: 0; border-radius: 0; background: transparent; padding: 16px 18px 13px; animation: none; }
+.dshdeck-tabs { display: flex; align-items: stretch; gap: 2px; padding: 0 12px; overflow-x: auto; border-top: 1px solid rgba(128,128,128,.16); border-bottom: 1px solid rgba(128,128,128,.22); background: rgba(128,128,128,.035); }
+.dshdeck-tab { appearance: none; -webkit-appearance: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; background: transparent; color: var(--dsw-alias-label-secondary, inherit); cursor: pointer; font: inherit; display: flex; align-items: center; gap: 8px; padding: 10px 13px 9px; text-align: left; white-space: nowrap; opacity: .68; transition: opacity .16s ease, background .16s ease, border-color .16s ease; }
+.dshdeck-tab:hover { opacity: 1; background: rgba(128,128,128,.07); }
+.dshdeck-tab.is-active { opacity: 1; color: var(--dsw-alias-label-primary, inherit); border-bottom-color: #9b8df5; background: linear-gradient(to top, rgba(139,124,246,.13), transparent); }
+.dshdeck-tab:focus-visible { outline: 2px solid #9b8df5; outline-offset: -2px; }
+.dshdeck-tabIcon { color: #b7a9ff; font-size: 14px; line-height: 1; }
+.dshdeck-tabText { display: flex; flex-direction: column; gap: 1px; }
+.dshdeck-tabText b { font-size: 13px; font-weight: 650; line-height: 1.35; }
+.dshdeck-tabText small { font-size: 10px; font-weight: 400; line-height: 1.3; opacity: .55; }
+.dshdeck-body { min-width: 0; }
+.dshdeck-pane { min-width: 0; padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 14px; }
+.dshdeck-pane[hidden] { display: none !important; }
+.dshdeck .dshworld-wrap { border: 0; border-radius: 0; padding: 0; background: transparent; }
+.dshworld-live { font-size: 10px; line-height: 1.5; padding: 2px 9px; border-radius: 999px; color: #a9c9ef; border: 1px solid rgba(165,190,255,.20); background: rgba(111,146,220,.08); white-space: nowrap; }
+.dshdeck .dshtalk-wrap { border: 0; border-radius: 0; padding: 0; background: transparent; }
+.dshdeck--legacy { border-radius: 14px; }
+@media (max-width: 720px) {
+  .dshdeck-tabText small { display: none; }
+  .dshdeck-tab { padding: 10px 11px; gap: 6px; }
+  .dshdeck-pane { padding: 12px; }
+}
+
+@media (max-width: 620px) {
+  .dshuniv-stage { padding: 15px 13px 18px; min-height: 290px; border-radius: 23px; }
+  .dshuniv-stage.has-selected { min-height: 340px; }
+  .dshuniv-worlds { gap: 16px 12px; padding: 16px 4px 12px; }
+  .dshuniv-worlds.is-focus { padding-top: 32px; }
+  .dshuniv-world { min-width: 148px; }
+}
+
 `;
 
     // ---------- components ----------
@@ -841,6 +1196,7 @@ window.__ModuleLoader__.load({
             proof: proofOf(it),
             pending: pendingProofOf(it),
             links: linkIdsOf(it),
+            linkDetails: Array.isArray(it.linkDetails) ? it.linkDetails : [],
           }));
         // 还在天上的临时念头：先画成彗星，等我给它一个去路
         for (const s of starList) {
@@ -1172,7 +1528,10 @@ window.__ModuleLoader__.load({
             seenLinks.add(key);
             const line = document.createElementNS(SVG_NS, 'line');
             const touchesNebula = from.status === 'nebula' || to.status === 'nebula';
-            line.setAttribute('class', 'dshsky-link' + (touchesNebula ? ' dshsky-linkNebula' : ''));
+            const meta = (from.linkDetails || []).find((x) => x && x.id === toId);
+            const relationClass = meta && meta.relation === 'cause' ? ' dshsky-linkCause'
+              : meta && meta.relation === 'corrects' ? ' dshsky-linkCorrects' : '';
+            line.setAttribute('class', 'dshsky-link' + relationClass + (touchesNebula ? ' dshsky-linkNebula' : ''));
             linkSvg.appendChild(line);
             linkLines.push({ line, from, to, nebula: touchesNebula, phase: (from.rawId + to.rawId) % 7 });
           }
@@ -1286,8 +1645,34 @@ window.__ModuleLoader__.load({
             sec.appendChild(wrap);
             detailEl.appendChild(sec);
           }
+          const spiral = item.spiral && typeof item.spiral === 'object' ? item.spiral : {};
+          const rings = Array.isArray(spiral.rings) ? spiral.rings.filter(Boolean) : [];
+          if (rings.length > 0) {
+            const sec = domNode('div', 'dshsky-detailSection');
+            const ceiling = Number.isFinite(item.heatCeiling) ? item.heatCeiling : spiral.ceiling;
+            sec.appendChild(domNode('div', 'dshsky-detailSectionTitle',
+              '螺旋 ' + rings.length + ' 圈 · 热度容量 ' + heatText(ceiling) + '（每圈 +0.5，无封顶）'));
+            const wrap = domNode('div', 'dshsky-detailSpiral');
+            for (const ring of [...rings].reverse()) {
+              const row = domNode('div', 'dshsky-spiralRing');
+              const meta = domNode('div', 'dshsky-spiralRingHead');
+              meta.appendChild(domNode('span', 'dshsky-spiralRingNo', '第 ' + (ring.n || '?') + ' 圈'));
+              meta.appendChild(domNode('span', '', spiralEventName(ring.event)));
+              if (ring.at) meta.appendChild(domNode('span', '', formatMoment(ring.at)));
+              meta.appendChild(domNode('span', '', '正证据 ' + (Number.isFinite(ring.proof) ? ring.proof : 0)));
+              if (Number.isFinite(ring.ceiling)) meta.appendChild(domNode('span', '', '容量 ' + heatText(ring.ceiling)));
+              row.appendChild(meta);
+              if (typeof ring.why === 'string' && ring.why.trim()) {
+                row.appendChild(domNode('div', 'dshsky-spiralRingWhy', ring.why.trim()));
+              }
+              row.appendChild(domNode('div', 'dshsky-spiralRingText', ring.text || t('emptyText')));
+              wrap.appendChild(row);
+            }
+            sec.appendChild(wrap);
+            detailEl.appendChild(sec);
+          }
           const history = Array.isArray(item.nebulaHistory) ? item.nebulaHistory.filter(Boolean) : [];
-          if (history.length > 0) {
+          if (history.length > 0 && rings.length === 0) {
             const sec = domNode('div', 'dshsky-detailSection');
             sec.appendChild(domNode('div', 'dshsky-detailSectionTitle', t('detailHistory')));
             for (const old of history.slice(-2).reverse()) {
@@ -1300,8 +1685,10 @@ window.__ModuleLoader__.load({
             detailEl.appendChild(sec);
           }
           const visits = Number.isFinite(item.visits) ? item.visits : 0;
+          const capacity = Number.isFinite(item.heatCeiling) ? item.heatCeiling : spiral.ceiling;
           detailEl.appendChild(domNode('div', 'dshsky-detailMeta',
-            t('fieldQ') + ' ' + heatText(item.q) + ' · ' + t('fieldE') + ' ' + eccentricityText(item.e) +
+            t('fieldQ') + ' ' + heatText(item.q) + (Number.isFinite(capacity) ? '/' + heatText(capacity) : '') +
+            ' · ' + t('fieldE') + ' ' + eccentricityText(item.e) +
             ' · ' + t('fieldVisits', { count: visits })));
           const recall = Number.isFinite(item.recallCount) ? item.recallCount : 0;
           const memoryRecall = Number.isFinite(item.memoryRecallCount) ? item.memoryRecallCount : 0;
@@ -1342,12 +1729,23 @@ window.__ModuleLoader__.load({
             const section = domNode('div', 'dshsky-detailSection');
             section.appendChild(domNode('div', 'dshsky-detailSectionTitle', t('detailLinks')));
             const wrap = domNode('div', 'dshsky-detailLinks');
+            const details = Array.isArray(item.linkDetails) ? item.linkDetails : [];
             for (const linkId of linkIds) {
               const target = itemById.get(linkId);
-              const chip = domNode('span', 'dshsky-detailLink',
-                '#' + linkId + (target ? ' · ' + statusLabel(target.status) : ''));
-              if (target && typeof target.text === 'string') chip.title = target.text;
-              wrap.appendChild(chip);
+              const detail = details.find((x) => x && x.id === linkId) || {};
+              const relation = detail.relation === 'cause' || detail.relation === 'corrects' ? detail.relation : '';
+              const outward = detail.role !== 'to';
+              const arrow = relation === 'cause' ? (outward ? '→' : '←') : relation === 'corrects' ? (outward ? '⇢' : '⇠') : '↔';
+              const kind = relation === 'cause' ? '因果' : relation === 'corrects' ? (outward ? '纠正' : '被纠正') : '牵连';
+              const chip = domNode('span', 'dshsky-detailLink' + (relation ? ' dshsky-detailLink' + (relation === 'cause' ? 'Cause' : 'Corrects') : ''),
+                arrow + ' ' + kind + ' #' + linkId + (target ? ' · ' + statusLabel(target.status) : ''));
+              if (target && typeof target.text === 'string') chip.title = target.text + (detail.why ? '\n' + detail.why : '');
+              const row = domNode('div', 'dshsky-detailLinkRow');
+              row.appendChild(chip);
+              if (typeof detail.why === 'string' && detail.why.trim()) {
+                row.appendChild(domNode('div', 'dshsky-detailLinkWhy', detail.why.trim()));
+              }
+              wrap.appendChild(row);
             }
             section.appendChild(wrap);
             detailEl.appendChild(section);
@@ -1684,7 +2082,7 @@ window.__ModuleLoader__.load({
         link: '牵线', 'reform-blocked': '重组被拦', reform: '重组落地', revisit: '回访', 'revisit-unproved': '回访（欠证）',
         settle: '落地', rehearse: '主动想起', 'bridge-rehearse': 'Nebula 想起', 'memory-rehearse': '主记忆翻到',
         'memory-writeback': '写回主记忆', 'bind-nebula': '绑定 Nebula', 'nebula-conflict': '识破顶撞',
-        restore: '恢复', forget: '放手',
+        restore: '恢复', forget: '放手', reopen: '重新托起', refine: '带着新证据改写',
       },
       en: {
         new: 'created', merge: 'merged', evidence: 'evidence', shatter: 'shattered', 'auto-shatter': 'auto-shattered',
@@ -1692,12 +2090,29 @@ window.__ModuleLoader__.load({
         'revisit-unproved': 'revisit (no proof)', settle: 'settled', rehearse: 'active recall',
         'bridge-rehearse': 'Nebula recall', 'memory-rehearse': 'main-memory recall', 'memory-writeback': 'written to main memory',
         'bind-nebula': 'bound to Nebula', 'nebula-conflict': 'conflict spotted', restore: 'restored', forget: 'let go',
+        reopen: 'lifted back into orbit', refine: 'refined with new proof',
       },
     };
 
     function traceName(type) {
       const locale = hostLocale() === 'zh' ? 'zh' : 'en';
       return (TRACE_NAMES[locale] && TRACE_NAMES[locale][type]) || TRACE_NAMES.en[type] || String(type || 'event');
+    }
+
+    const SPIRAL_EVENT_NAMES = {
+      zh: {
+        settle: '落成地形', reopen: '新正证据把地形重新托起', refine: '带着新证据改写并转圈',
+        shatter: '碎成星云体', reform: '带着新证据重新凝形',
+      },
+      en: {
+        settle: 'settled into terrain', reopen: 'lifted from terrain by fresh proof', refine: 'refined with fresh proof',
+        shatter: 'shattered into nebula', reform: 're-formed with fresh proof',
+      },
+    };
+
+    function spiralEventName(type) {
+      const locale = hostLocale() === 'zh' ? 'zh' : 'en';
+      return (SPIRAL_EVENT_NAMES[locale] && SPIRAL_EVENT_NAMES[locale][type]) || String(type || 'turn');
     }
 
     function formatMoment(value) {
@@ -1729,9 +2144,9 @@ window.__ModuleLoader__.load({
       }));
     }
 
-    function OrbitItem({ item, now }) {
+    function OrbitItem({ item, now, sessionLabel }) {
       const locale = hostLocale();
-      const [evidenceOpen, setEvidenceOpen] = useState(false);
+      const [open, setOpen] = useState(false);
       const inOrbit = item.status === 'orbit' && typeof item.dueAt === 'number';
       const remaining = inOrbit ? item.dueAt - now : null;
       const farOut = inOrbit && remaining > FAR_RETURN_MS;
@@ -1740,6 +2155,16 @@ window.__ModuleLoader__.load({
       const pendingText = pending > 0 ? ' · ' + t('proofPending', { count: pending }) : '';
       const links = linkIdsOf(item);
       const evidence = evidenceOf(item);
+      const rawText = typeof item.text === 'string' ? item.text : '';
+      const previewText = (rawText.trim() === '' ? t('emptyText') : rawText).replace(/\s+/g, ' ').trim();
+      const label = sessionLabel || '当前对话';
+      const toggle = () => setOpen((value) => !value);
+      const onSummaryKeyDown = (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          toggle();
+        }
+      };
 
       let dueValue;
       let dueValueClass = 'dshorb-dueValue';
@@ -1763,41 +2188,60 @@ window.__ModuleLoader__.load({
         if (remaining < 3600000) dueValueClass += ' dshorb-dueSoon';
       }
 
-      return h('li', { className: 'dshorb-item' }, [
-        h('div', { className: 'dshorb-main', key: 'main' }, [
-          h('div', { className: 'dshorb-itemHead', key: 'head' }, [
-            h('span', { className: 'dshorb-id', key: 'id' }, '#' + item.id),
-            h('span', { className: statusPillClass(item.status), key: 'pill' }, statusLabel(item.status)),
-            h('span', { key: 'visits' }, t('fieldVisits', { count: item.visits })),
-            h('button', {
-              key: 'proof',
-              type: 'button',
-              className: 'dshorb-pill dshorb-proofBtn ' + (proof > 0 ? 'dshorb-proofYes' : 'dshorb-proofNo'),
-              title: (evidenceOpen ? t('evidenceHide') : t('evidenceShow')),
-              'aria-expanded': evidenceOpen,
-              onClick: () => setEvidenceOpen((open) => !open),
-            }, '✓ ' + t('proofBadge', { count: proof }) + pendingText),
-            links.length > 0
-              ? h('span', { key: 'links', className: 'dshorb-links' },
-                  t('linksLabel', { ids: links.map((id) => '#' + id).join(' ') }))
-              : null,
-          ]),
-          h('div', { className: 'dshorb-text', key: 'text' }, item.text === '' ? t('emptyText') : item.text),
-          item.nebula && item.nebula.why
-            ? h('div', { className: 'dshorb-why', key: 'why' }, '碎了：' + item.nebula.why)
-            : null,
-          evidenceOpen ? h(EvidenceList, { key: 'evidence', evidence }) : null,
-          h('div', { className: 'dshorb-params', key: 'params' }, [
-            h('span', { key: 'q' }, [t('fieldQ') + ' ', h('strong', { key: 'v' }, heatText(item.q))]),
-            h('span', { key: 'e' }, [t('fieldE') + ' ', h('strong', { key: 'v' }, eccentricityText(item.e))]),
-          ]),
-        ]),
-        h('div', { className: 'dshorb-due', key: 'due' }, [
-          h('div', { className: 'dshorb-dueLabel', key: 'label' }, t('dueLabel')),
-          h('div', { className: dueValueClass, key: 'value' }, dueValue),
-          h('div', { className: 'dshorb-dueAt', key: 'at' }, inOrbit && !farOut ? formatDueAt(item.dueAt, locale) : '—'),
-        ]),
+      const summary = h('div', {
+        key: 'summary',
+        className: 'dshorb-itemSummary',
+        role: 'button',
+        tabIndex: 0,
+        'aria-expanded': open,
+        title: open ? '点击收起' : '点击展开详情',
+        onClick: toggle,
+        onKeyDown: onSummaryKeyDown,
+      }, [
+        h('span', { key: 'chevron', className: 'dshorb-chevron', 'aria-hidden': 'true' }, open ? '▾' : '▸'),
+        h('span', { key: 'id', className: 'dshorb-id' }, '#' + item.id),
+        h('span', { key: 'pill', className: statusPillClass(item.status) }, statusLabel(item.status)),
+        h('span', { key: 'session', className: 'dshorb-sessionBadge', title: '所属会话：' + label }, '会话 · ' + label),
+        h('span', { key: 'preview', className: 'dshorb-preview' }, previewText),
+        inOrbit
+          ? h('span', { key: 'due', className: dueValueClass + ' dshorb-summaryDue', title: t('dueLabel') }, dueValue)
+          : null,
       ]);
+
+      const details = open ? h('div', { key: 'details', className: 'dshorb-details' }, [
+        h('div', { key: 'head', className: 'dshorb-itemHead' }, [
+          h('span', { key: 'visits' }, t('fieldVisits', { count: item.visits })),
+          item.spiral && Number.isFinite(item.spiral.turns) && item.spiral.turns > 0
+            ? h('span', { key: 'spiral', title: '落地不是终点：旧话留在每一圈，容量随圈数上长' }, '螺旋 ' + item.spiral.turns + ' 圈')
+            : null,
+          h('span', {
+            key: 'proof',
+            className: 'dshorb-pill ' + (proof > 0 ? 'dshorb-proofYes' : 'dshorb-proofNo'),
+          }, '✓ ' + t('proofBadge', { count: proof }) + pendingText),
+          links.length > 0
+            ? h('span', { key: 'links', className: 'dshorb-links' },
+                t('linksLabel', { ids: links.map((id) => '#' + id).join(' ') }))
+            : null,
+          inOrbit && !farOut
+            ? h('span', { key: 'dueAt', className: 'dshorb-dueAt' }, t('dueLabel') + ' ' + formatDueAt(item.dueAt, locale))
+            : null,
+        ]),
+        h('div', { key: 'text', className: 'dshorb-text' }, rawText === '' ? t('emptyText') : rawText),
+        item.nebula && item.nebula.why
+          ? h('div', { key: 'why', className: 'dshorb-why' }, '碎了：' + item.nebula.why)
+          : null,
+        h('div', { key: 'proofLabel', className: 'dshorb-detailLabel' }, '正证据' + pendingText),
+        h(EvidenceList, { key: 'evidence', evidence }),
+        h('div', { key: 'params', className: 'dshorb-params' }, [
+          h('span', { key: 'q' }, [t('fieldQ') + ' ', h('strong', { key: 'v' }, heatText(item.q))]),
+          h('span', { key: 'e' }, [t('fieldE') + ' ', h('strong', { key: 'v' }, eccentricityText(item.e))]),
+          Number.isFinite(item.heatCeiling)
+            ? h('span', { key: 'cap' }, '热度容量 ' + heatText(item.heatCeiling))
+            : null,
+        ]),
+      ]) : null;
+
+      return h('li', { className: 'dshorb-item' + (open ? ' dshorb-itemOpen' : ' dshorb-itemFolded') }, [summary, details]);
     }
 
     function EmptyState({ kind }) {
@@ -1958,8 +2402,8 @@ window.__ModuleLoader__.load({
       return { W, H, nodes: g, edges, showingFocus: false, pos: index };
     }
 
-    function AbstractMapPanel({ tick }) {
-      const [open, setOpen] = useState(true);
+    function AbstractMapPanel({ tick, sessionId, galaxyId }) {
+      const [open, setOpen] = useState(false);
       const [focus, setFocus] = useState('');
       const [draft, setDraft] = useState('');
       const [data, setData] = useState(null);
@@ -1967,21 +2411,26 @@ window.__ModuleLoader__.load({
       const [error, setError] = useState('');
       const [retry, setRetry] = useState(0);
       const hadData = useRef(false);
-      const loadedFocus = useRef('');
+      const loadedScope = useRef('');
 
       useEffect(() => {
-        if (!open) return undefined;
+        if (!open || !sessionId) return undefined;
         let active = true;
-        const changed = loadedFocus.current !== focus;
+        const scopeKey = sessionId + '\u0000' + (galaxyId || '') + '\u0000' + focus;
+        const changed = loadedScope.current !== scopeKey;
         if (changed) {
-          loadedFocus.current = focus;
+          loadedScope.current = scopeKey;
           hadData.current = false;
           setData(null);
         }
         if (!hadData.current) setPhase('loading');
         setError('');
         let url;
-        const suffix = focus ? '?focus=' + encodeURIComponent(focus) : '';
+        const params = new URLSearchParams();
+        params.set('session', sessionId);
+        if (galaxyId) params.set('galaxy', galaxyId);
+        if (focus) params.set('focus', focus);
+        const suffix = '?' + params.toString();
         try {
           url = new URL(MAP_PATH + suffix, document.baseURI).toString();
         } catch {
@@ -2006,7 +2455,7 @@ window.__ModuleLoader__.load({
             setError(err instanceof Error ? err.message : String(err));
           });
         return () => { active = false; };
-      }, [open, focus, tick, retry]);
+      }, [open, focus, tick, retry, sessionId, galaxyId]);
 
       const layout = useMemo(() => mapLayout(data), [data]);
       const stats = data && data.stats ? data.stats : null;
@@ -2103,7 +2552,611 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'dshmap-panel', key: 'map' }, children);
     }
 
-    function OrbitPage() {
+    function selectSessionChoices(state) {
+      const byId = state && state.byId
+      if (!byId || typeof byId !== 'object') return '[]'
+      // 只有用户开的对话可以接进宇宙。审查、整理等子智能体挂在同一个
+      // state 里，但它们的 id 不是 session- 开头，不能占一个星系。
+      const rows = Object.values(byId)
+        .filter((session) => session && typeof session === 'object')
+        .map((session) => {
+          const id = String(session.id ?? session.sessionId ?? '')
+          if (!id.startsWith('session-')) return null
+          const title = String(session.title ?? session.name ?? session.displayTitle ?? '').trim().slice(0, 80)
+          return id ? { id, title } : null
+        })
+        .filter(Boolean)
+        .slice(0, 120)
+      return JSON.stringify(rows)
+    }
+
+    function talkTime(ms) {
+      const value = Number(ms);
+      if (!Number.isFinite(value)) return '';
+      try {
+        return new Date(value).toLocaleString('zh-CN', { hour12: false, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+      } catch {
+        return '';
+      }
+    }
+
+    // 宿主 Console 是工厂每次新建的函数。若每次随轨道页倒计时重新取一次，
+    // React 会把它当成另一种组件，整座世界每秒卸载重挂、清空页签和滚动位置。
+    // 按 world id 认住同一份组件，让轨道页自己的重绘不再重启它。
+    const hostedWorldConsoles = new Map();
+    function hostedConsoleFor(worldId) {
+      const key = String(worldId || '');
+      if (!key) return null;
+      if (hostedWorldConsoles.has(key)) return hostedWorldConsoles.get(key);
+      if (typeof window === 'undefined' || typeof window.__dshWorldConsoleFor !== 'function') return null;
+      try {
+        const component = window.__dshWorldConsoleFor(key);
+        if (typeof component === 'function') {
+          hostedWorldConsoles.set(key, component);
+          return component;
+        }
+      } catch { /* 宿主组件尚未就绪，下次重绘再取，不缓存失败。 */ }
+      return null;
+    }
+
+    function WorldPanel({ sessionId, galaxyId, galaxyName, tick, active = false }) {
+      const [data, setData] = useState(null);
+      const [phase, setPhase] = useState('loading');
+      const [errorText, setErrorText] = useState('');
+      const [retry, setRetry] = useState(0);
+
+      useEffect(() => {
+        if (!sessionId || !galaxyId || !active) return undefined;
+        let alive = true;
+        fetch(worldUrl(sessionId, galaxyId), { method: 'GET', credentials: 'same-origin', cache: 'no-store', headers: { accept: 'application/json' } })
+          .then((response) => response.json().catch(() => null).then((body) => ({ response, body })))
+          .then(({ response, body }) => {
+            if (!alive) return;
+            if (!response.ok || !body || body.ok !== true) {
+              setPhase(data ? 'ready' : 'error');
+              setErrorText(body && body.message ? String(body.message) : 'HTTP ' + response.status);
+              return;
+            }
+            setData(body);
+            setPhase('ready');
+            setErrorText('');
+          })
+          .catch((error) => {
+            if (!alive) return;
+            setPhase(data ? 'ready' : 'error');
+            setErrorText(error instanceof Error ? error.message : String(error));
+          });
+        return () => { alive = false; };
+      }, [sessionId, galaxyId, tick, retry, active]);
+
+      const world = data && data.world ? data.world : null;
+      const Console = active && world && world.hostedWorldId ? hostedConsoleFor(world.hostedWorldId) : null;
+      const shell = world ? '这个星系的世界账' : '世界';
+      return h('section', { className: 'dshworld-wrap', key: 'world:' + galaxyId, style: active ? undefined : { display: 'none' } }, [
+        h('div', { className: 'dshworld-bar', key: 'bar' }, [
+          h('div', { key: 'label' }, [
+            h('div', { className: 'dshworld-title', key: 'title' }, '✦ ' + shell),
+            h('div', { className: 'dshworld-sub', key: 'sub' }, world
+              ? '单星「' + galaxyName + '」自己的天气与季节。' + (world.hostedWorldId ? '控制台打开的是它在旧小屋里的那个世界。' : '这个小世界先住在这里，不借别的小屋。')
+              : '接入星系时生成一个单独的世界；天气跟着这个星系的心情，季节跟着此刻的历法。'),
+          ].filter(Boolean)),
+          h('span', { key: 'live', className: 'dshworld-live' }, world && world.hostedWorldId ? '已接通小屋控制台' : '自己的小世界'),
+        ]),
+        active ? h('div', { key: 'body' }, [
+          phase === 'loading' ? h('div', { className: 'dshworld-note', key: 'loading' }, '正在打开这个小世界…') : null,
+          phase === 'error' ? h('div', { className: 'dshworld-error', key: 'err' }, '世界没打开：' + (errorText || '接口没有回应') + ' ') : null,
+          phase === 'error' ? h('button', { className: 'dshworld-btn', key: 'retry', type: 'button', onClick: () => { setPhase('loading'); setRetry(retry + 1); } }, '再试一次') : null,
+          world ? h('div', { className: 'dshworld-sky', key: 'sky' }, [
+            h('span', { className: 'dshworld-kv', key: 'season' }, [h('span', { className: 'dshworld-seasonMark', key: 'mark' }, world.season.mark), h('span', { key: 'k' }, '季节 '), h('b', { key: 'v' }, world.season.year + ' · ' + world.season.name)]),
+            h('span', { className: 'dshworld-kv', key: 'weather' }, [h('span', { key: 'k' }, '天气 '), h('b', { key: 'v' }, world.weather.text + '（' + world.weather.orbitLabel + '）')]),
+            h('span', { className: 'dshworld-kv', key: 'source' }, [h('span', { key: 'k' }, '由本星系心情同步 '), h('b', { key: 'v' }, world.weather.source)]),
+          ]) : null,
+          world ? (Console ? h('div', { className: 'dshworld-console', key: 'console' }, h(Console, { worlds: [world.hostedWorldId] })) : h('div', { className: 'dshworld-note', key: 'own' }, [
+            world.hostedWorldId
+              ? '控制台组件还没装好：刷新一下页面再点「世界」。这个星系的世界账已经在这里了。'
+              : '这是 ' + galaxyName + ' 自己的一个小世界：有天气、有季节，安安静静住在这里。旧小屋还没有为它开房间，所以这里先不假装有房间控制台。',
+          ])) : null,
+        ].filter(Boolean)) : null,
+      ].filter(Boolean));
+    }
+
+    function StarTalkPanel({ sessionId, tick, onChanged, visible = true }) {
+      const [tab, setTab] = useState('public');
+      const [data, setData] = useState(null);
+      const [phase, setPhase] = useState('loading');
+      const [errorText, setErrorText] = useState('');
+      const [threadId, setThreadId] = useState('');
+      const [retry, setRetry] = useState(0);
+
+      useEffect(() => {
+        if (!sessionId || !visible) return undefined;
+        let active = true;
+        fetch(talkUrl(sessionId), {
+          method: 'GET', credentials: 'same-origin', cache: 'no-store', headers: { accept: 'application/json' },
+        })
+          .then((response) => response.json().catch(() => null).then((body) => ({ response, body })))
+          .then(({ response, body }) => {
+            if (!active) return;
+            if (!response.ok || !body || body.ok !== true) {
+              setPhase(data ? 'ready' : 'error');
+              setErrorText(body && body.message ? String(body.message) : (body && body.code === 'orbit-unbound' ? '' : 'HTTP ' + response.status));
+              return;
+            }
+            setData(body);
+            setPhase('ready');
+          })
+          .catch((error) => {
+            if (!active) return;
+            setPhase(data ? 'ready' : 'error');
+            setErrorText(error instanceof Error ? error.message : String(error));
+          });
+        return () => { active = false; };
+      }, [sessionId, tick, retry, visible]);
+
+      const galaxy = data && data.galaxy ? data.galaxy : null;
+      const publicFeed = data && Array.isArray(data.publicFeed) ? data.publicFeed : [];
+      const circleMine = data && data.circles && Array.isArray(data.circles.mine) ? data.circles.mine : [];
+      const circleFeed = data && data.circles && Array.isArray(data.circles.feed) ? data.circles.feed : [];
+      const threads = data && data.direct && Array.isArray(data.direct.threads) ? data.direct.threads : [];
+      const quota = data && data.quota ? data.quota : { limit: 6, used: 0, remaining: 6, resetsAt: null };
+      const counts = data && data.counts ? data.counts : { public: 0, circle: 0, direct: 0, threads: 0 };
+      const pending = data && Number.isFinite(Number(data.pendingReplies)) ? Number(data.pendingReplies) : 0;
+      const selectedThread = threads.find((item) => item.id === threadId) || threads[0] || null;
+      const selectedThreadId = selectedThread ? selectedThread.id : '';
+
+      const tabButton = (id, label, badge) => h('button', {
+        key: 'tab-' + id, type: 'button', role: 'tab', 'aria-selected': tab === id,
+        className: 'dshtalk-tab' + (tab === id ? ' is-active' : ''),
+        onClick: () => setTab(id),
+      }, [
+        h('span', { key: 'label' }, label),
+        badge ? h('span', { className: 'dshtalk-tabBadge', key: 'badge' }, String(badge)) : null,
+      ].filter(Boolean));
+
+      // 只读往来匣：帖子只展示作者、时间、原话和星标热度摘要，不提供任何添分或改写入口。
+      const postCard = (post, keyPrefix) => h('div', { className: 'dshtalk-post', key: keyPrefix + post.id }, [
+        h('div', { className: 'dshtalk-postHead', key: 'head' }, [
+          h('span', { className: 'dshtalk-author', key: 'author' }, post.from && post.from.name ? post.from.name : '未知星系'),
+          post.circleOwner ? h('span', { className: 'dshtalk-mine', key: 'mine' }, '我写的') : null,
+          h('span', { className: 'dshtalk-time', key: 'time' }, talkTime(post.at)),
+        ].filter(Boolean)),
+        h('div', { className: 'dshtalk-text', key: 'text' }, post.text),
+        h('div', { className: 'dshtalk-starRow', key: 'stars' }, [
+          h('span', { className: 'dshtalk-starTotal', key: 'total' }, '✦ 星标热度 ' + (Number(post.heat) || 1)),
+          h('span', { className: 'dshtalk-starBreak', key: 'breakdown' }, '初始 ' + (Number(post.initialHeat) || 1) + ' · 其他星系 ' + (Number(post.boosts) || 0) + ' 个添了 ' + (Number(post.added) || 0) + ' 分'),
+        ]),
+      ]);
+
+      let body = null;
+      if (phase === 'error' && !data) {
+        body = h('div', { className: 'dshtalk-empty', key: 'load-error' }, [
+          h('div', { key: 't' }, '星间信使没能打开：' + (errorText || '接口没有回应')),
+          h('button', { key: 'retry', type: 'button', className: 'dshgal-btn', onClick: () => { setPhase('loading'); setRetry((value) => value + 1); } }, '再试一次'),
+        ]);
+      } else if (!data) {
+        body = h('div', { className: 'dshtalk-empty', key: 'loading' }, '正在打开星间信使…');
+      } else if (tab === 'public') {
+        body = h('div', { className: 'dshtalk-pane', key: 'pane-public', role: 'tabpanel' }, [
+          h('div', { className: 'dshtalk-sectionTitle', key: 'feed-title' }, '公开 · ' + publicFeed.length + ' 条'),
+          publicFeed.length
+            ? h('div', { className: 'dshtalk-feed', key: 'feed' }, publicFeed.slice().reverse().map((post) => postCard(post, 'pub:')))
+            : h('div', { className: 'dshtalk-empty', key: 'empty' }, '公开信息还空着。'),
+        ]);
+      } else if (tab === 'circle') {
+        body = h('div', { className: 'dshtalk-pane', key: 'pane-circle', role: 'tabpanel' }, [
+          h('div', { className: 'dshtalk-roster', key: 'roster' },
+            circleMine.length ? '我的朋友圈名单：' + circleMine.map((item) => item.name).join('、') : '我的朋友圈名单：名单是空的'),
+          h('div', { className: 'dshtalk-sectionTitle', key: 'feed-title' }, '我能看见的朋友圈 · ' + circleFeed.length + ' 条'),
+          circleFeed.length
+            ? h('div', { className: 'dshtalk-feed', key: 'feed' }, circleFeed.slice().reverse().map((post) => postCard(post, 'cir:')))
+            : h('div', { className: 'dshtalk-empty', key: 'empty' }, '这里还静悄悄的。'),
+        ]);
+      } else {
+        let threadView = null;
+        if (selectedThread) {
+          threadView = h('div', { className: 'dshtalk-thread', key: 'thread' }, [
+            h('div', { className: 'dshtalk-threadHead', key: 'head' }, [
+              h('span', { key: 'name' }, '与 ' + (selectedThread.galaxy ? selectedThread.galaxy.name : '未知星系') + ' 的一对一'),
+              selectedThread.active === false ? h('span', { className: 'dshtalk-status', key: 'gone' }, '已撤出 · 仅保留往来') : null,
+            ].filter(Boolean)),
+            h('div', { className: 'dshtalk-messages', key: 'messages' }, selectedThread.messages.map((message) => {
+              const incoming = message.direction === 'in';
+              const state = message.replyTo ? (incoming ? '对方的回信' : '我的回信') : (incoming ? '寄给我的' : '我主动寄出');
+              const replied = message.repliedBy
+                ? (incoming ? '已经回过这封' : '对方已经回过')
+                : (incoming ? '还没回过' : '对方还没回');
+              return h('div', { className: 'dshtalk-msg ' + (incoming ? 'dshtalk-msgIn' : 'dshtalk-msgOut'), key: message.id }, [
+                h('div', { className: 'dshtalk-msgMeta', key: 'meta' }, [
+                  h('span', { key: 'state' }, state),
+                  h('span', { key: 'time' }, talkTime(message.at)),
+                ]),
+                h('div', { className: 'dshtalk-text', key: 'text' }, message.text),
+                h('div', { className: 'dshtalk-replied', key: 'replied' }, replied),
+              ]);
+            })),
+          ]);
+        } else {
+          threadView = h('div', { className: 'dshtalk-empty', key: 'no-thread' }, '还没有一对一往来。');
+        }
+        body = h('div', { className: 'dshtalk-pane', key: 'pane-direct', role: 'tabpanel' }, [
+          h('div', { className: 'dshtalk-quota', key: 'quota' }, [
+            h('div', { className: 'dshtalk-quotaTitle', key: 'title' },
+              '主动发信额度 · 还剩 ' + quota.remaining + ' / ' + quota.limit + ' 条'),
+            h('div', { className: 'dshgal-note', key: 'note' },
+              '每个星系滚动 1 小时最多主动寄出 ' + quota.limit + ' 条一对一；回信不占额度，只算主动发出去的第一句。'
+              + (quota.resetsAt ? ' 最早一条将在 ' + talkTime(quota.resetsAt) + ' 之后空出额度。' : '')),
+            h('div', { className: 'dshtalk-quotaBar', key: 'bar' },
+              h('span', { className: 'dshtalk-quotaFill', style: { width: Math.round(Math.max(0, Math.min(1, quota.remaining / Math.max(1, quota.limit))) * 100) + '%' } })),
+          ]),
+          h('div', { className: 'dshtalk-sectionTitle', key: 'threads-title' }, '一对一往来 · ' + threads.length + ' 个星系' + (pending ? ' · ' + pending + ' 条等我回' : '')),
+          threads.length ? h('div', { className: 'dshtalk-threads', key: 'thread-tabs', role: 'tablist', 'aria-label': '一对一对话星系' }, threads.map((thread) => {
+            const waiting = thread.messages.some((message) => message.canReply);
+            return h('button', {
+              key: thread.id, type: 'button', role: 'tab', 'aria-selected': thread.id === selectedThreadId,
+              className: 'dshtalk-threadTab' + (thread.id === selectedThreadId ? ' is-active' : ''),
+              onClick: () => setThreadId(thread.id),
+            }, [
+              h('span', { className: 'dshtalk-threadName', key: 'name' }, thread.galaxy ? thread.galaxy.name : thread.id),
+              h('span', { className: 'dshtalk-threadLast', key: 'last' }, thread.messages.length ? thread.messages[thread.messages.length - 1].text : ''),
+              waiting ? h('span', { className: 'dshtalk-wait', key: 'wait' }, '待回') : null,
+            ].filter(Boolean));
+          })) : null,
+          threadView,
+        ]);
+      }
+
+      const activeTab = tab === 'public' ? '公开信息' : (tab === 'circle' ? '朋友圈' : '一对一');
+      return h('section', { className: 'dshtalk-wrap', 'aria-label': '星间信使' }, [
+        h('div', { className: 'dshtalk-top', key: 'top' }, [
+          h('div', { className: 'dshtalk-brand', key: 'brand' }, [
+            h('span', { className: 'dshtalk-star', key: 'star', 'aria-hidden': 'true' }, '✦'),
+            h('div', { key: 'words' }, [
+              h('div', { className: 'dshtalk-title', key: 'title' }, '星间信使'),
+              h('div', { className: 'dshtalk-sub', key: 'sub' }, galaxy ? '我现在是 ' + galaxy.name + ' · ' + galaxy.modeLabel : '三个地方：公开、朋友圈、一对一'),
+            ]),
+          ]),
+          h('div', { className: 'dshtalk-counts', key: 'counts' }, [
+            h('span', { className: 'dshtalk-pill', key: 'p' }, '公开 ' + counts.public),
+            h('span', { className: 'dshtalk-pill', key: 'c' }, '朋友圈 ' + counts.circle),
+            h('span', { className: 'dshtalk-pill' + (pending ? ' has-wait' : ''), key: 'd' }, '一对一 ' + counts.direct + (pending ? ' · 等我回 ' + pending : '')),
+          ]),
+        ]),
+        h('div', { className: 'dshtalk-tabs', key: 'tabs', role: 'tablist', 'aria-label': '来往范围' }, [
+          tabButton('public', '公开信息', 0),
+          tabButton('circle', '朋友圈', 0),
+          tabButton('direct', '一对一', pending || 0),
+        ]),
+        h('div', { className: 'dshtalk-readonly', key: 'readonly', role: 'note' },
+          '这里是只读往来匣，写信、回信、改名单、添热度都由星系在自己的对话里用工具完成。'),
+        errorText && phase !== 'error' ? h('div', { className: 'dshgal-error', key: 'error', role: 'alert' }, errorText) : null,
+        body,
+        h('div', { className: 'dshtalk-foot', key: 'foot' },
+          '现在我打开的是「' + activeTab + '」。这里的话只在星间信使自己的往来账里，不自动写进任何星系的轨道、心境或天气，也不会替谁做决定。'),
+      ].filter(Boolean));
+    }
+
+    function GalaxyAccessPanel({ access, sessions, sessionId, onChanged }) {
+      const bindings = access && access.bindings && typeof access.bindings === 'object' ? access.bindings : {}
+      const galaxies = access && Array.isArray(access.galaxies) ? access.galaxies : []
+      const counts = access && access.universe && typeof access.universe === 'object'
+        ? access.universe
+        : { conversations: Object.keys(bindings).length, galaxies: galaxies.length }
+      const legacyMode = Boolean(access && access.enabled === false)
+      const boundEntries = Object.keys(bindings).map((sid) => ({
+        sid,
+        galaxy: galaxies.find((galaxy) => galaxy.id === bindings[sid]) || null,
+      })).filter((entry) => entry.galaxy)
+      const currentGalaxyId = bindings[sessionId] || ''
+      const currentGalaxy = galaxies.find((galaxy) => galaxy.id === currentGalaxyId) || null
+      const boundAccess = Boolean(currentGalaxy)
+      const freeSessions = sessions.filter((session) => !bindings[session.id])
+
+      const [open, setOpen] = useState(!boundAccess)
+      const [target, setTarget] = useState(sessionId || (freeSessions[0] && freeSessions[0].id) || '')
+      const [name, setName] = useState('')
+      const [stars, setStars] = useState('')
+      const [busy, setBusy] = useState(false)
+      const [errorText, setErrorText] = useState('')
+      const [notice, setNotice] = useState('')
+
+      useEffect(() => {
+        if (!boundAccess) setOpen(true)
+      }, [boundAccess])
+
+      useEffect(() => {
+        if (freeSessions.length === 0) {
+          if (target !== '') setTarget('')
+          return
+        }
+        if (!freeSessions.some((session) => session.id === target)) setTarget(freeSessions[0].id)
+      }, [sessions, access, target])
+
+      const sessionTitle = (sid) => {
+        const found = sessions.find((session) => session.id === sid)
+        return (found && found.title) || ('对话 ' + String(sid).slice(0, 8))
+      }
+      const submit = async (payload, done) => {
+        if (busy) return
+        setBusy(true)
+        setErrorText('')
+        setNotice('')
+        try {
+          const result = await postGalaxyAccess(payload)
+          setNotice(done(result))
+          setOpen(true)
+          onChanged()
+        } catch (error) {
+          setErrorText(error instanceof Error ? error.message : String(error))
+        } finally {
+          setBusy(false)
+        }
+      }
+      const attachSession = () => {
+        if (!target) {
+          setErrorText('先选一个还没接入这个宇宙的对话。')
+          return
+        }
+        const starNames = stars.split(/[\s,，、;；]+/).map((part) => part.trim()).filter(Boolean)
+        const chosenTitle = sessionTitle(target)
+        const galaxyName = name.trim() || (chosenTitle + '的星系')
+        submit({ action: 'attach', sessionId: target, name: galaxyName, stars: starNames }, (result) => {
+          const galaxy = result.galaxy
+          const universe = result.access && result.access.universe
+          const tail = universe ? ('宇宙现在 ' + universe.conversations + ' 个对话、' + universe.galaxies + ' 个星系。') : ''
+          if (!result.changed) return '这个对话本来就在宇宙里，仍是' + (galaxy ? galaxy.modeLabel + '「' + galaxy.name + '」。' : '它自己的星系。')
+          if (!galaxy) return '已接入，宇宙多了一个星系。' + tail
+          return (result.restored ? '接回了它原来的' : '新接入，宇宙多了一个') + galaxy.modeLabel + '「' + galaxy.name + '」。' + tail
+        })
+        setName('')
+        setStars('')
+      }
+
+      let summary
+      if (boundAccess) {
+        summary = h('div', { className: 'dshgal-summary', key: 'summary' }, [
+          h('span', { className: 'dshgal-name', key: 'universe' }, '宇宙 · ' + counts.conversations + ' 个对话 → ' + counts.galaxies + ' 个星系'),
+          h('span', { className: 'dshgal-muted', key: 'name' }, ' · 当前对话：' + currentGalaxy.modeLabel + '「' + currentGalaxy.name + '」'),
+          h('span', { className: 'dshgal-muted', key: 'stars' }, ' · ' + currentGalaxy.stars.map((star) => star.name).join(' / ')),
+        ])
+      } else if (legacyMode) {
+        summary = h('div', { className: 'dshgal-summary dshgal-muted', key: 'summary' },
+          '旧模式：每个对话按自己的 id 直接分账。接入后，这里会成为一个带星系的宇宙。')
+      } else {
+        summary = h('div', { className: 'dshgal-summary dshgal-muted', key: 'summary' },
+          '宇宙 · ' + counts.conversations + ' 个对话 → ' + counts.galaxies + ' 个星系 · 当前对话还没接入。接入时，它会带进一个自己的星系。')
+      }
+
+      const rows = [h('div', { className: 'dshgal-row', key: 'bar' }, [
+        summary,
+        boundAccess ? null : h('span', { key: 'tag', className: 'dshgal-muted' }, '未接入'),
+        h('button', {
+          key: 'toggle', type: 'button', className: 'dshgal-btn',
+          onClick: () => setOpen(!open),
+        }, open ? '收起' : '＋ 会话接入'),
+      ])]
+
+      if (open) {
+        const body = []
+        body.push(h('div', { className: 'dshgal-section', key: 'universeTitle' },
+          '这个宇宙 · ' + counts.conversations + ' 个对话 → ' + counts.galaxies + ' 个星系'))
+        if (boundEntries.length > 0) {
+          body.push(h('div', { className: 'dshgal-list', key: 'universeList' }, boundEntries.map(({ sid, galaxy }) => {
+            const current = sid === sessionId
+            return h('div', { className: 'dshgal-item' + (current ? ' dshgal-itemCurrent' : ''), key: sid }, [
+              h('div', { className: 'dshgal-itemInfo', key: 'info' }, [
+                h('div', { key: 'line' }, [
+                  h('span', { key: 'title', className: 'dshgal-name' }, sessionTitle(sid)),
+                  current ? h('span', { key: 'badge', className: 'dshgal-badge' }, '当前') : null,
+                  h('span', { key: 'arrow', className: 'dshgal-muted' }, ' → '),
+                  h('span', { key: 'galaxy' }, galaxy.modeLabel + '「' + galaxy.name + '」'),
+                ]),
+                h('div', { key: 'stars', className: 'dshgal-muted' }, '星：' + galaxy.stars.map((star) => star.name).join(' / ') + ' · ' + galaxy.id),
+              ]),
+              h('button', {
+                key: 'detach', type: 'button', className: 'dshgal-btn', disabled: busy,
+                onClick: () => submit({ action: 'detach', sessionId: sid }, (result) => {
+                  const u = result.access && result.access.universe
+                  const tail = u ? ('现在 ' + u.conversations + ' 个对话、' + u.galaxies + ' 个星系。') : ''
+                  return (result.changed ? '已把这个对话和它的星系从宇宙里收起；' + tail : '它本来就不在宇宙里；' + tail) + '账本还留着，没有删。'
+                }),
+              }, '撤出'),
+            ])
+          })))
+        } else {
+          body.push(h('div', { className: 'dshgal-muted', key: 'noGalaxy' }, '宇宙里还没有星系。接入下面一个对话，它就会带进自己的那一个。'))
+        }
+
+        body.push(h('div', { className: 'dshgal-section', key: 'attachTitle' }, '接入一个对话 → 宇宙多一个星系'))
+        if (freeSessions.length > 0) {
+          const chosen = freeSessions.find((session) => session.id === target) || freeSessions[0]
+          body.push(h('div', { className: 'dshgal-row', key: 'target' }, [
+            h('label', { className: 'dshgal-field', key: 'session' }, [
+              h('span', { key: 'label' }, '要接入的对话'),
+              h('select', {
+                key: 'select', className: 'dshgal-select', value: target,
+                onChange: (event) => setTarget(event.target.value),
+              }, freeSessions.map((session) => h('option', { key: session.id, value: session.id }, sessionTitle(session.id)))),
+            ]),
+            h('label', { className: 'dshgal-field', key: 'name' }, [
+              h('span', { key: 'label' }, '它的星系名（可改）'),
+              h('input', {
+                key: 'input', className: 'dshgal-input', type: 'text', value: name, maxLength: 60,
+                placeholder: chosen ? sessionTitle(chosen.id) + '的星系' : '比如：我们的星系',
+                onChange: (event) => setName(event.target.value),
+              }),
+            ]),
+            h('label', { className: 'dshgal-field', key: 'stars' }, [
+              h('span', { key: 'label' }, '住着哪些星（顿号或逗号分开）'),
+              h('input', {
+                key: 'input', className: 'dshgal-input', type: 'text', value: stars, maxLength: 300,
+                placeholder: '一颗＝单星，两颗＝双星，三颗以上＝多星',
+                onChange: (event) => setStars(event.target.value),
+              }),
+            ]),
+            h('button', {
+              key: 'attach', type: 'button', className: 'dshgal-btn dshgal-btnPrimary', disabled: busy,
+              onClick: attachSession,
+            }, busy ? '正在接入…' : '接入 · 宇宙 +1'),
+          ]))
+        } else {
+          body.push(h('div', { className: 'dshgal-muted', key: 'none' }, '现在能看到的对话都已经在宇宙里了。新开一个对话后，再回这里把它接进来。'))
+        }
+        if (notice) body.push(h('div', { className: 'dshgal-note', key: 'notice', role: 'status' }, notice))
+        if (errorText) body.push(h('div', { className: 'dshgal-error', key: 'error', role: 'alert' }, errorText))
+        body.push(h('div', { className: 'dshgal-note', key: 'note' },
+          '一个宇宙里，每个接入的对话各有一个星系、各记各的账，不会把一个星系的记忆借给另一个。接入一个对话，宇宙多一个星系；撤出一个，少一个。撤出只把星系收起来，不删账本；同一个对话再接回来，还是它原来那一本。'))
+        rows.push(h('div', { className: 'dshgal-panel', key: 'panel' }, body))
+      }
+      return h('div', { className: 'dshgal-wrap', key: 'galaxy-access' }, rows)
+    }
+
+    // 默认页：手稿里的宇宙画布。星系不是列表卡片，而是画布上有各自形状的星体；
+    // 点一个，它放大，详情落在画布下方；双击空处回到整个宇宙。
+    function UniverseOverview({ access, sessions, sessionId, selectedId = null, canEnter, onOpen, onBack }) {
+      const bindings = access && access.bindings && typeof access.bindings === 'object' ? access.bindings : {};
+      const galaxies = access && Array.isArray(access.galaxies) ? access.galaxies : [];
+      const counts = access && access.universe && typeof access.universe === 'object'
+        ? access.universe
+        : { conversations: Object.keys(bindings).length, galaxies: galaxies.length };
+      const entries = galaxies.map((galaxy) => {
+        const sid = Object.keys(bindings).find((key) => bindings[key] === galaxy.id) || '';
+        return { galaxy, sid };
+      });
+      const sessionTitle = (sid) => {
+        const found = sessions.find((session) => session.id === sid);
+        return (found && found.title) || ('对话 ' + String(sid).slice(0, 8));
+      };
+      const hues = [38, 320, 196, 268, 158, 18, 228, 48];
+      const specks = [[7, 19, 1], [15, 69, 2], [24, 36, 1], [33, 82, 2], [41, 12, 1], [51, 55, 1], [58, 28, 2], [66, 76, 1], [72, 18, 1], [81, 47, 2], [90, 70, 1], [95, 24, 2], [12, 48, 1], [86, 88, 1]];
+      const worlds = entries.map(({ galaxy, sid }, index) => {
+        const current = sid === sessionId;
+        const selected = selectedId === galaxy.id;
+        const dimmed = Boolean(selectedId) && !selected;
+        const stars = Array.isArray(galaxy.stars) ? galaxy.stars : [];
+        const names = stars.map((star) => star.name);
+        const shown = stars.slice(0, 7);
+        const shape = index % 2 === 0 ? 'spiral' : 'cluster';
+        const hue = hues[index % hues.length];
+        const label = galaxy.modeLabel + '「' + galaxy.name + '」· 星：' + names.join('、')
+          + ' · 对话：' + sessionTitle(sid) + (current ? '（当前对话）' : '') + ' · ' + galaxy.id;
+        return h('button', {
+          key: galaxy.id, type: 'button',
+          className: 'dshuniv-world dshuniv-world--' + shape + (selected ? ' is-selected' : '') + (dimmed ? ' is-dim' : '') + (current ? ' is-here' : ''),
+          style: { '--world-hue': String(hue) },
+          disabled: !canEnter, onClick: () => onOpen(galaxy.id),
+          'aria-pressed': selected,
+          'aria-label': canEnter ? ('查看' + label) : (label + ' · 当前对话接入后可查看'),
+          'data-galaxy': galaxy.id,
+        }, [
+          h('span', { className: 'dshuniv-worldArt', key: 'art', 'aria-hidden': 'true' }, [
+            h('span', { className: 'dshuniv-worldGlow', key: 'glow' }),
+            shape === 'spiral'
+              ? h('span', { className: 'dshuniv-worldRings', key: 'rings' }, [
+                  h('i', { className: 'dshuniv-ringOne', key: 'r1' }),
+                  h('i', { className: 'dshuniv-ringTwo', key: 'r2' }),
+                  h('i', { className: 'dshuniv-ringThree', key: 'r3' }),
+                ])
+              : h('span', { className: 'dshuniv-worldPetals', key: 'petals' }, [
+                  h('i', { key: 'p1' }), h('i', { key: 'p2' }), h('i', { key: 'p3' }), h('i', { key: 'p4' }),
+                  h('i', { key: 'p5' }), h('i', { key: 'p6' }),
+                ]),
+            current ? h('span', { className: 'dshuniv-worldHeart', key: 'heart' }) : null,
+            stars.length === 0 ? h('span', { className: 'dshuniv-worldSeed', key: 'seed' }) : null,
+            shown.length === 0 ? null : h('span', { className: 'dshuniv-worldStars', key: 'stars' }, shown.map((star, starIndex) => {
+              const angle = shown.length === 1 ? (shape === 'cluster' ? -52 : -34) : (-90 + starIndex * (360 / shown.length));
+              const radius = shown.length === 1 ? 0 : (shape === 'spiral' ? (starIndex % 2 === 0 ? 24 : 34) : (24 + (starIndex % 3) * 8));
+              return h('span', {
+                key: star.id || star.name || starIndex,
+                className: 'dshuniv-worldStar',
+                style: {
+                  '--star-angle': angle + 'deg',
+                  '--star-radius': radius + 'px',
+                  '--star-hue': String((hue + 24 + starIndex * 37) % 360),
+                  '--star-index': String(starIndex),
+                },
+              });
+            })),
+          ].filter(Boolean)),
+          h('span', { className: 'dshuniv-worldName', key: 'name' }, galaxy.name),
+          h('span', { className: 'dshuniv-worldStarsNames', key: 'star-names' }, names.join(' / ')),
+          h('span', { className: 'dshuniv-worldMeta', key: 'meta' }, [
+            h('span', { key: 'mode' }, galaxy.modeLabel + ' · ' + galaxy.id),
+            current ? h('span', { className: 'dshuniv-here', key: 'here' }, '当前对话') : null,
+          ].filter(Boolean)),
+          h('span', { className: 'dshuniv-worldOpen', key: 'open' },
+            canEnter ? (selected ? '↓ 详情在下面' : '点击查看详情 →') : '当前对话接入后可查看'),
+        ]);
+      });
+      const onCanvasDoubleClick = (event) => {
+        if (!selectedId || typeof onBack !== 'function') return;
+        const target = event.target;
+        if (target && typeof target.closest === 'function' && target.closest('button')) return;
+        onBack();
+      };
+      return h('section', { className: 'dshuniv' + (selectedId ? ' dshuniv--detail' : ''), key: 'universe', 'aria-label': '宇宙总览' }, [
+        !selectedId ? h('div', { className: 'dshuniv-hero', key: 'hero' }, [
+          h('div', { className: 'dshuniv-kicker', key: 'kicker' }, '一个宇宙'),
+          h('h2', { className: 'dshuniv-title', key: 'title' }, '宇宙里的星系'),
+          h('div', { className: 'dshuniv-counts', key: 'counts' },
+            counts.conversations + ' 个对话 · ' + counts.galaxies + ' 个星系'),
+          h('div', { className: 'dshuniv-lead', key: 'lead' },
+          '每个接入的对话，各有自己的星系和一本账。白小米的家认领主屋里的日记、认识、笔记、相册和自己的轨道；别的星系只照自己的轨道账，不借她的库，空着就留白。'),
+          canEnter ? null : h('div', { className: 'dshuniv-lock', key: 'lock' },
+            '当前对话还没接入这个宇宙。先从上面的「＋ 会话接入」把它接进来，宇宙会多出它自己的星系；之后可以点开这里任意一个星系看详情。'),
+        ]) : null,
+        entries.length > 0
+          ? h('div', {
+              className: 'dshuniv-stage' + (selectedId ? ' has-selected' : ''),
+              key: 'stage', role: 'group', 'aria-label': '宇宙星图画布',
+              onDoubleClick: onCanvasDoubleClick,
+            }, [
+              h('div', { className: 'dshuniv-stageHead', key: 'stage-head' }, [
+                h('span', { className: 'dshuniv-stageKicker', key: 'kicker' }, selectedId ? '一个宇宙 · 靠近看' : '一个宇宙 · 星系的全景'),
+                h('span', { className: 'dshuniv-stageHint', key: 'hint' }, selectedId ? '双击空处，返回宇宙总览' : '点一下星系，放大并在下面看它的详情'),
+              ]),
+              h('div', { className: 'dshuniv-stageSky', key: 'sky', 'aria-hidden': 'true' },
+                specks.map((speck, index) => h('i', {
+                  key: 'speck' + index,
+                  style: { left: speck[0] + '%', top: speck[1] + '%', '--speck-size': speck[2] + 'px', '--speck-delay': (index % 5) * 0.7 + 's' },
+                }))),
+              h('div', { className: 'dshuniv-worlds' + (selectedId ? ' is-focus' : ''), key: 'worlds', role: 'list', 'aria-label': '星系列表' },
+                worlds.map((world, index) => h('div', { className: 'dshuniv-worldSlot', key: entries[index].galaxy.id, role: 'listitem' }, world))),
+            ])
+          : h('div', { className: 'dshuniv-empty', key: 'empty' },
+              '宇宙里还没有星系。从「＋ 会话接入」接入一个对话，它就会带进自己的那一个。'),
+        !selectedId ? h('div', { className: 'dshuniv-note', key: 'note' },
+          '这里只读星系的记忆。接入和撤出在上面的「＋ 会话接入」里；撤出只是把星系收起来，账本还留着。') : null,
+      ].filter(Boolean));
+    }
+    function selectCurrentSessionId(state) {
+      const byId = state && state.byId
+      if (!byId || typeof byId !== 'object') return ''
+      const sessions = Array.isArray(byId) ? byId : Object.values(byId)
+      const current = sessions.find((session) => session && (session.retainedBy?.mainView ?? 0) > 0)
+      return current ? String(current.id ?? current.sessionId ?? '') : ''
+    }
+
+    function useNoSessions(selector) {
+      return selector({ byId: {} })
+    }
+
+    function OrbitPage(props) {
+      const readSessions = props && typeof props.useSessions === 'function' ? props.useSessions : useNoSessions
+      const sessionId = readSessions(selectCurrentSessionId) || ''
+      const sessionsJson = readSessions(selectSessionChoices) || '[]'
+      const knownSessions = useMemo(() => {
+        try {
+          const parsed = JSON.parse(sessionsJson)
+          return Array.isArray(parsed) ? parsed : []
+        } catch {
+          return []
+        }
+      }, [sessionsJson])
+      const [universe, setUniverse] = useState(null);
+      const [universePhase, setUniversePhase] = useState('idle');
+      const [universeError, setUniverseError] = useState('');
+      const [selectedGalaxyId, setSelectedGalaxyId] = useState(null);
+      const [detailTab, setDetailTab] = useState('orbit');
       const [snapshot, setSnapshot] = useState(null);
       const [phase, setPhase] = useState('loading');
       const [errorText, setErrorText] = useState('');
@@ -2111,10 +3164,10 @@ window.__ModuleLoader__.load({
       const [now, setNow] = useState(() => Date.now());
       const [reloadToken, setReloadToken] = useState(0);
       const [, setLocaleRevision] = useState(0);
-      const [skyLibs, setSkyLibs] = useState(null);
-      const [skyStars, setSkyStars] = useState(null);
+      const [skyData, setSkyData] = useState({ sid: '', target: '', libs: null, stars: null });
       const [search, setSearch] = useState('');
       const inFlight = useRef(false);
+      const loadedScope = useRef('');
 
       useEffect(() => subscribeLocale(() => setLocaleRevision((revision) => revision + 1)), []);
 
@@ -2126,11 +3179,130 @@ window.__ModuleLoader__.load({
       }, []);
 
       useEffect(() => {
+        loadedScope.current = '';
+        setUniverse(null);
+        setUniversePhase('idle');
+        setUniverseError('');
+        setSelectedGalaxyId(null);
+        setSnapshot(null);
+        setErrorText('');
+        setFetchedAt(0);
+        setPhase('loading');
+        setSkyData({ sid: '', target: '', libs: null, stars: null });
+        setSearch('');
+      }, [sessionId]);
+
+      // 宇宙总览独立于某一本账读取：它只认识已接入的星系名和对话映射，
+      // 不读取任何星系里的记忆内容。
+      useEffect(() => {
         let active = true;
         const controller = typeof AbortController === 'function' ? new AbortController() : null;
+        if (!sessionId) {
+          setUniverse(null);
+          setUniversePhase('idle');
+          setUniverseError('');
+          return () => {
+            active = false;
+            if (controller) controller.abort();
+          };
+        }
+        setUniversePhase((previous) => (previous === 'ready' ? previous : 'loading'));
+        setUniverseError('');
+        fetch(accessUrl(), {
+          method: 'GET',
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { accept: 'application/json' },
+          signal: controller ? controller.signal : undefined,
+        })
+          .then((response) => response.json().catch(() => null).then((body) => ({ status: response.status, body })))
+          .then((result) => {
+            if (!active) return;
+            const body = result.body;
+            if (!body || typeof body !== 'object' || body.ok !== true) {
+              setUniversePhase('error');
+              setUniverseError(body && typeof body.message === 'string' && body.message !== ''
+                ? body.message
+                : 'HTTP ' + result.status);
+              return;
+            }
+            setUniverse({ ...body, _sessionId: sessionId });
+            setUniversePhase('ready');
+            setUniverseError('');
+            setFetchedAt(Date.now());
+          })
+          .catch((error) => {
+            if (!active || (error && error.name === 'AbortError')) return;
+            setUniversePhase('error');
+            setUniverseError(error instanceof Error ? error.message : String(error));
+          });
+        return () => {
+          active = false;
+          if (controller) controller.abort();
+        };
+      }, [reloadToken, sessionId]);
+
+      useEffect(() => {
+        const timer = window.setInterval(() => setReloadToken((token) => token + 1), REFRESH_MS);
+        return () => window.clearInterval(timer);
+      }, []);
+
+      const sessionUniverse = universe && universe._sessionId === sessionId ? universe : null;
+      const accessReady = Boolean(sessionUniverse && sessionUniverse.ok === true);
+      const accessEnabled = accessReady && sessionUniverse.enabled !== false;
+      const accessGalaxies = accessReady && Array.isArray(sessionUniverse.galaxies) ? sessionUniverse.galaxies : [];
+      const accessBindings = accessReady && sessionUniverse.bindings && typeof sessionUniverse.bindings === 'object'
+        ? sessionUniverse.bindings
+        : {};
+      const currentGalaxyId = accessBindings[sessionId] || '';
+      const selectedGalaxy = accessEnabled && selectedGalaxyId
+        ? accessGalaxies.find((galaxy) => galaxy.id === selectedGalaxyId) || null
+        : null;
+      const legacySelected = accessReady && sessionUniverse.enabled === false;
+      const ledgerTarget = legacySelected
+        ? 'legacy'
+        : (accessEnabled && selectedGalaxy && currentGalaxyId ? selectedGalaxy.id : '');
+      const universeMode = accessEnabled && ledgerTarget === '';
+      const detailMode = ledgerTarget !== '';
+      const galaxyIds = accessGalaxies.map((galaxy) => galaxy.id).join('|');
+
+      // 选中的星系被撤出，或当前对话自己撤出了宇宙，就退回总览。
+      useEffect(() => {
+        if (!accessReady || !accessEnabled || selectedGalaxyId === null) return;
+        if (!currentGalaxyId || !accessGalaxies.some((galaxy) => galaxy.id === selectedGalaxyId)) {
+          setSelectedGalaxyId(null);
+        }
+      }, [accessReady, accessEnabled, selectedGalaxyId, currentGalaxyId, galaxyIds]);
+
+      useEffect(() => {
+        setSearch('');
+        setDetailTab('orbit');
+      }, [ledgerTarget]);
+
+      // 只有进入某个星系的详情才读它的轨道账本。总览本身不请求 orbits/sky/map。
+      useEffect(() => {
+        let active = true;
+        const controller = typeof AbortController === 'function' ? new AbortController() : null;
+        if (!sessionId || !ledgerTarget) {
+          loadedScope.current = '';
+          inFlight.current = false;
+          return () => {
+            active = false;
+            if (controller) controller.abort();
+          };
+        }
+        const scopeKey = sessionId + '\u0000' + ledgerTarget;
+        const changed = loadedScope.current !== scopeKey;
+        if (changed) {
+          loadedScope.current = scopeKey;
+          setSnapshot(null);
+          setErrorText('');
+          setFetchedAt(0);
+          setPhase('loading');
+        }
         inFlight.current = true;
 
-        fetch(bridgeUrl(), {
+        fetch(bridgeUrl(sessionId, ledgerTarget === 'legacy' ? '' : ledgerTarget), {
           method: 'GET',
           credentials: 'same-origin',
           cache: 'no-store',
@@ -2151,7 +3323,7 @@ window.__ModuleLoader__.load({
               setErrorText(typeof body.message === 'string' && body.message !== '' ? body.message : 'HTTP ' + result.status);
               return;
             }
-            setSnapshot(body);
+            setSnapshot({ ...body, _sessionId: sessionId, _targetId: ledgerTarget });
             setErrorText('');
             setPhase('ready');
             setFetchedAt(Date.now());
@@ -2170,43 +3342,57 @@ window.__ModuleLoader__.load({
           active = false;
           if (controller) controller.abort();
         };
-      }, [reloadToken]);
-
-      useEffect(() => {
-        const timer = window.setInterval(() => setReloadToken((token) => token + 1), REFRESH_MS);
-        return () => window.clearInterval(timer);
-      }, []);
+      }, [reloadToken, sessionId, ledgerTarget]);
 
       // The sky is a second, independent read: a failure here must not break
       // the list below it, so it is fetched on its own and silently dropped.
       useEffect(() => {
+        if (!sessionId || !ledgerTarget) {
+          setSkyData({ sid: '', target: '', libs: null, stars: null });
+          return undefined;
+        }
         let active = true;
         let url;
+        const target = withSessionQuery(SKY_PATH, sessionId, ledgerTarget === 'legacy' ? '' : ledgerTarget);
         try {
-          url = new URL(SKY_PATH, document.baseURI).toString();
+          url = new URL(target, document.baseURI).toString();
         } catch {
-          url = '/' + SKY_PATH;
+          url = '/' + target;
         }
         fetch(url, { method: 'GET', credentials: 'same-origin', cache: 'no-store', headers: { accept: 'application/json' } })
           .then((response) => response.json().catch(() => null))
           .then((body) => {
             if (!active || !body || body.ok !== true || !Array.isArray(body.libs)) return;
-            setSkyLibs((prev) => (prev !== null && JSON.stringify(prev) === JSON.stringify(body.libs) ? prev : body.libs));
             const nextStars = Array.isArray(body.stars) ? body.stars : [];
-            setSkyStars((prev) => (prev !== null && JSON.stringify(prev) === JSON.stringify(nextStars) ? prev : nextStars));
+            setSkyData((prev) => (
+              prev.sid === sessionId
+                && prev.target === ledgerTarget
+                && prev.libs !== null
+                && JSON.stringify(prev.libs) === JSON.stringify(body.libs)
+                && JSON.stringify(prev.stars) === JSON.stringify(nextStars)
+                ? prev
+                : { sid: sessionId, target: ledgerTarget, libs: body.libs, stars: nextStars }
+            ));
           })
           .catch(() => undefined);
         return () => {
           active = false;
         };
-      }, [reloadToken]);
+      }, [reloadToken, sessionId, ledgerTarget]);
 
       const refresh = useCallback(() => setReloadToken((token) => token + 1), []);
-      const busy = phase === 'loading';
+      const busy = !accessReady
+        ? universePhase === 'loading' || universePhase === 'idle'
+        : detailMode && phase === 'loading';
+      const sessionSnapshot = snapshot && snapshot._sessionId === sessionId && snapshot._targetId === ledgerTarget
+        ? snapshot
+        : null;
+      const skyLibs = skyData.sid === sessionId && skyData.target === ledgerTarget ? skyData.libs : null;
+      const skyStars = skyData.sid === sessionId && skyData.target === ledgerTarget ? skyData.stars : null;
 
-      const counts = snapshot && snapshot.ok === true && !snapshot.missing ? snapshot.counts : null;
-      const items = snapshot && snapshot.ok === true && Array.isArray(snapshot.items) ? snapshot.items : [];
-      const rawMainStars = snapshot && snapshot.ok === true && Array.isArray(snapshot.mainStars) ? snapshot.mainStars : [];
+      const counts = sessionSnapshot && sessionSnapshot.ok === true && !sessionSnapshot.missing ? sessionSnapshot.counts : null;
+      const items = sessionSnapshot && sessionSnapshot.ok === true && Array.isArray(sessionSnapshot.items) ? sessionSnapshot.items : [];
+      const rawMainStars = sessionSnapshot && sessionSnapshot.ok === true && Array.isArray(sessionSnapshot.mainStars) ? sessionSnapshot.mainStars : [];
       const query = search.trim().toLowerCase();
       const matchingItems = query ? items.filter((item) => {
         const hay = [
@@ -2218,9 +3404,18 @@ window.__ModuleLoader__.load({
       const matchingMain = query ? rawMainStars.filter((star) => [
         '#' + (star?.id ?? ''), star?.kind || '', star?.text || '', star?.emo || '', star?.via || '',
       ].join(' ').toLowerCase().includes(query)) : [];
-      const missing = Boolean(snapshot && snapshot.ok === true && snapshot.missing);
+      const missing = Boolean(sessionSnapshot && sessionSnapshot.ok === true && sessionSnapshot.missing);
+      const unbound = Boolean(sessionSnapshot && sessionSnapshot.ok === true && sessionSnapshot.unbound);
+      const boundLedger = Boolean(sessionSnapshot && sessionSnapshot.ok === true && sessionSnapshot.bound === true);
+      const galaxyEmpty = detailMode && ledgerTarget !== 'legacy' && boundLedger && missing && items.length === 0;
+      const ownerSessionId = ledgerTarget === 'legacy'
+        ? sessionId
+        : (Object.keys(accessBindings).find((sid) => accessBindings[sid] === ledgerTarget) || (sessionSnapshot && sessionSnapshot.ownerSessionId) || '');
+      const ownerSessionInfo = knownSessions.find((session) => session.id === ownerSessionId) || null;
+      const sessionLabel = (ownerSessionInfo && ownerSessionInfo.title)
+        || (ownerSessionId ? '对话 ' + String(ownerSessionId).slice(0, 8) : '当前对话');
       const locale = hostLocale();
-      const file = snapshot && typeof snapshot.file === 'string' ? snapshot.file : '';
+      const file = sessionSnapshot && typeof sessionSnapshot.file === 'string' ? sessionSnapshot.file : '';
 
       const updatedText = fetchedAt > 0 ? t('updatedAt', { time: formatClock(fetchedAt) }) : '';
 
@@ -2285,23 +3480,30 @@ window.__ModuleLoader__.load({
           : null,
       ]);
 
-      const banner = phase === 'error'
+      const bannerText = universeError || (detailMode && phase === 'error' ? errorText : '');
+      const banner = bannerText !== ''
         ? h('div', { className: 'dshorb-banner dshorb-bannerError', key: 'banner', role: 'alert' }, [
             h('div', { className: 'dshorb-bannerMain', key: 'main' }, [
               h('div', { key: 'title' }, t('errorTitle')),
-              h('div', { className: 'dshorb-bannerDetail', key: 'detail' }, errorText),
+              h('div', { className: 'dshorb-bannerDetail', key: 'detail' }, bannerText),
             ]),
             h('button', { key: 'retry', className: 'dshorb-refresh', type: 'button', onClick: refresh }, t('retry')),
           ])
         : null;
 
       let content;
-      if (query) {
+      if (unbound) {
+        content = h('div', { className: 'dshorb-empty', key: 'unbound' }, [
+          h('div', { className: 'dshorb-emptyTitle', key: 'title' }, '这个会话还没接入星系'),
+          h('div', { className: 'dshorb-emptyHint', key: 'hint' },
+            '从上面的「＋ 会话接入」里把它接进来；接入后宇宙多一个星系，它带进自己的那本账。接入之前，这里不会去读别的对话的账。'),
+        ]);
+      } else if (query) {
         if (matchingItems.length > 0 || matchingMain.length > 0) {
           content = h('div', { className: 'dshorb-searchResults', key: 'searchResults' }, [
             matchingItems.length > 0
               ? h('ul', { className: 'dshorb-list', key: 'list' },
-                  matchingItems.map((item) => h(OrbitItem, { key: item.id, item, now })))
+                  matchingItems.map((item) => h(OrbitItem, { key: item.id, item, now, sessionLabel })))
               : null,
             matchingMain.length > 0
               ? h('div', { className: 'dshorb-mainSection', key: 'main' }, [
@@ -2319,10 +3521,15 @@ window.__ModuleLoader__.load({
         }
       } else if (items.length > 0) {
         content = h('ul', { className: 'dshorb-list', key: 'list' },
-          items.map((item) => h(OrbitItem, { key: item.id, item, now })));
+          items.map((item) => h(OrbitItem, { key: item.id, item, now, sessionLabel })));
+      } else if (galaxyEmpty) {
+        content = h('div', { className: 'dshorb-empty', key: 'empty' }, [
+          h('div', { className: 'dshorb-emptyTitle', key: 'title' }, '这个星系还没有自己的记忆'),
+          h('div', { className: 'dshorb-emptyHint', key: 'hint' }, '它的账本是空的。不借别的星系，也不把全屋共享的日记、认识、笔记、相册铺进来。'),
+        ]);
       } else if (missing) {
         content = h(EmptyState, { key: 'empty', kind: 'missing' });
-      } else if (snapshot && snapshot.ok === true) {
+      } else if (sessionSnapshot && sessionSnapshot.ok === true) {
         content = h(EmptyState, { key: 'empty', kind: 'empty' });
       } else if (phase === 'loading') {
         content = h('div', { className: 'dshorb-empty', key: 'loading' }, [
@@ -2338,8 +3545,8 @@ window.__ModuleLoader__.load({
 
       // 星图详情要能看到牵连到地形/飞走的目标与证据原文，所以把所有条目都传进去；
       // 只有这些字段真变了才重建星图，避免每 15 秒刷新闪一下。
-      const skyEvents = snapshot && snapshot.ok === true && Array.isArray(snapshot.events)
-        ? snapshot.events
+      const skyEvents = sessionSnapshot && sessionSnapshot.ok === true && Array.isArray(sessionSnapshot.events)
+        ? sessionSnapshot.events
         : [];
       const skyEventsSig = JSON.stringify(skyEvents);
       const skyEventsStable = useMemo(() => skyEvents, [skyEventsSig]);
@@ -2353,7 +3560,7 @@ window.__ModuleLoader__.load({
       );
 
       const skyStarsSafe = skyStars === null ? NO_STARS : skyStars;
-      const skyBlock = skyLibs === null ? null : h(Sky, {
+      const skyBlock = skyLibs === null || unbound || !boundLedger || galaxyEmpty ? null : h(Sky, {
         key: 'sky',
         libs: skyLibs,
         orbits: skyOrbits,
@@ -2362,9 +3569,139 @@ window.__ModuleLoader__.load({
         mainStars: skyMainStable,
       });
 
+      const galaxyBar = (universeMode || legacySelected) && accessReady
+        ? h(GalaxyAccessPanel, {
+            key: 'galaxy:' + sessionId,
+            access: sessionUniverse,
+            sessions: knownSessions,
+            sessionId,
+            onChanged: refresh,
+          })
+        : null;
+      const detailGalaxy = detailMode && selectedGalaxy && selectedGalaxy.id === ledgerTarget ? selectedGalaxy : null;
+      // 画布一直留在详情上方：点一个星系，它在原处放大，下面展开详情；
+      // 双击空处（或点返回）收起详情，回到整个宇宙。
+      const universeStage = accessReady && accessEnabled && (universeMode || (detailMode && detailGalaxy))
+        ? h(UniverseOverview, {
+            key: 'universe:' + sessionId,
+            access: sessionUniverse,
+            sessions: knownSessions,
+            sessionId,
+            selectedId: detailMode && detailGalaxy ? detailGalaxy.id : null,
+            canEnter: Boolean(currentGalaxyId),
+            onOpen: (galaxyId) => {
+              setSearch('');
+              setSelectedGalaxyId(galaxyId);
+            },
+            onBack: () => {
+              setSelectedGalaxyId(null);
+              setSearch('');
+            },
+          })
+        : null;
+      const waiting = !accessReady && bannerText === ''
+        ? h('div', { className: 'dshorb-empty', key: 'universe-loading' }, [
+            h('div', { className: 'dshorb-emptyTitle', key: 'title' }, t('loading')),
+          ])
+        : null;
+      const detailBar = detailMode
+        ? h('div', { className: 'dshuniv-detailBar', key: 'detail-nav' }, [
+            h('button', {
+              key: 'back', type: 'button', className: 'dshuniv-back',
+              onClick: () => setSelectedGalaxyId(null),
+            }, '← 返回宇宙'),
+            h('span', { className: 'dshuniv-crumb', key: 'crumb' },
+              '宇宙 / ' + (detailGalaxy ? detailGalaxy.modeLabel + '「' + detailGalaxy.name + '」' : '当前对话的旧账本')),
+          ])
+        : null;
+      const detailHead = detailGalaxy
+        ? h('div', { className: 'dshuniv-detailHead', key: 'detail-head' }, [
+            h('div', {
+              className: 'dshuniv-sigil dshuniv-sigil-' + detailGalaxy.mode, key: 'sigil', 'aria-hidden': 'true',
+            }, detailGalaxy.stars.slice(0, 7).map((star, index) => h('span', { className: 'dshuniv-sigilStar', key: star.id || index }))),
+            h('div', { className: 'dshuniv-detailInfo', key: 'info' }, [
+              h('div', { className: 'dshuniv-detailKicker', key: 'kicker' },
+                detailGalaxy.modeLabel + ' · ' + detailGalaxy.id + (detailGalaxy.id === currentGalaxyId ? ' · 当前对话的星系' : '')),
+              h('div', { className: 'dshuniv-detailName', key: 'name' }, detailGalaxy.name),
+              h('div', { className: 'dshuniv-detailStars', key: 'stars' },
+                detailGalaxy.stars.map((star) => h('span', { className: 'dshuniv-starPill', key: star.id || star.name }, star.name))),
+              h('div', { className: 'dshuniv-detailMeta', key: 'meta' },
+                '这个星系属于对话「' + sessionLabel + '」' + (detailGalaxy.id === currentGalaxyId ? ' · 当前对话' : ' · 只读查看')),
+            ]),
+          ])
+        : null;
+      const ownDetailGalaxy = Boolean(detailGalaxy && detailGalaxy.id === currentGalaxyId);
+      const letterPanel = accessReady && accessEnabled && ownDetailGalaxy
+        ? h(StarTalkPanel, { key: 'talk:' + sessionId + ':' + currentGalaxyId, sessionId, tick: reloadToken, onChanged: refresh, visible: detailTab === 'talk' })
+        : null;
+      const mapBlock = boundLedger && detailMode && !galaxyEmpty
+        ? h(AbstractMapPanel, {
+            key: 'map:' + sessionId + ':' + ledgerTarget,
+            tick: reloadToken,
+            sessionId,
+            galaxyId: ledgerTarget === 'legacy' ? undefined : ledgerTarget,
+          })
+        : null;
+      const detailTabs = detailGalaxy ? [
+        { id: 'orbit', icon: '✦', label: '轨道记忆', hint: '星图 · 条目 · 地图' },
+        { id: 'world', icon: '❖', label: '世界', hint: ownDetailGalaxy ? '天气 · 季节 · 小屋控制台' : '天气 · 季节' },
+        ownDetailGalaxy ? { id: 'talk', icon: '✉', label: '星间信使', hint: '公开 · 朋友圈 · 一对一' } : null,
+      ].filter(Boolean) : [];
+      const activeDetailTab = detailTabs.some((tab) => tab.id === detailTab) ? detailTab : 'orbit';
+
+      const worldPanel = detailGalaxy
+        ? h(WorldPanel, {
+            key: 'world-panel:' + sessionId + ':' + detailGalaxy.id,
+            sessionId, galaxyId: detailGalaxy.id, galaxyName: detailGalaxy.name,
+            tick: reloadToken, active: activeDetailTab === 'world',
+          })
+        : null;
+
+      const orbitPane = h('div', {
+        className: 'dshdeck-pane', key: 'pane-orbit', role: 'tabpanel', 'aria-label': '轨道记忆',
+        hidden: activeDetailTab !== 'orbit',
+      }, [skyBlock, chips, searchBar, content, mapBlock].filter(Boolean));
+      const worldPane = detailGalaxy ? h('div', {
+        className: 'dshdeck-pane dshdeck-paneWorld', key: 'pane-world', role: 'tabpanel', 'aria-label': '星系世界',
+        hidden: activeDetailTab !== 'world',
+      }, worldPanel) : null;
+      const talkPane = letterPanel ? h('div', {
+        className: 'dshdeck-pane dshdeck-paneTalk', key: 'pane-talk', role: 'tabpanel', 'aria-label': '星间信使',
+        hidden: activeDetailTab !== 'talk',
+      }, letterPanel) : null;
+
+      const galaxyDeck = detailGalaxy ? h('section', { className: 'dshdeck', key: 'galaxy-deck:' + detailGalaxy.id, 'aria-label': '星系工作台' }, [
+        detailHead,
+        h('div', { className: 'dshdeck-tabs', key: 'tabs', role: 'tablist', 'aria-label': '星系内容' },
+          detailTabs.map((tab) => h('button', {
+            key: tab.id, type: 'button', role: 'tab',
+            className: 'dshdeck-tab' + (activeDetailTab === tab.id ? ' is-active' : ''),
+            'aria-selected': activeDetailTab === tab.id,
+            onClick: () => setDetailTab(tab.id),
+          }, [
+            h('span', { className: 'dshdeck-tabIcon', key: 'icon', 'aria-hidden': 'true' }, tab.icon),
+            h('span', { className: 'dshdeck-tabText', key: 'text' }, [
+              h('b', { key: 'label' }, tab.label),
+              h('small', { key: 'hint' }, tab.hint),
+            ]),
+          ]))),
+        h('div', { className: 'dshdeck-body', key: 'body' }, [orbitPane, worldPane, talkPane].filter(Boolean)),
+      ].filter(Boolean)) : null;
+      const legacyStack = legacySelected && accessReady ? h('div', { className: 'dshdeck dshdeck--legacy', key: 'legacy-deck' }, [
+        h('div', { className: 'dshdeck-pane', key: 'legacy-pane' }, [chips, searchBar, content, mapBlock].filter(Boolean)),
+      ]) : null;
       return h('div', { className: 'dshorb-page' }, [
         h('style', { key: 'css' }, CSS),
-        h('div', { className: 'dshorb-inner', key: 'inner' }, [header, banner, skyBlock, chips, searchBar, h(AbstractMapPanel, { key: 'map', tick: reloadToken }), content].filter(Boolean)),
+        h('div', { className: 'dshorb-inner', key: 'inner' }, [
+          header,
+          galaxyBar,
+          universeMode ? banner : null,
+          universeStage,
+          universeMode ? null : (accessReady ? detailBar : null),
+          universeMode ? null : galaxyDeck,
+          universeMode ? null : legacyStack,
+          universeMode ? waiting : banner,
+        ].filter(Boolean)),
       ]);
     }
 

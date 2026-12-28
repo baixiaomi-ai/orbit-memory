@@ -1,7 +1,7 @@
 {
   "name": "dsh-orbit-memory",
-  "version": "0.23.0",
-  "description": "Orbit memory for DeepSeek Harness: memories warm up when recalled, come back on schedule, need evidence to settle, shatter into nebula when contradicted, and reform with fresh evidence. Typed causal, corrective, and related links with reasons travel back along recall. Includes an interactive star-map sidebar and a read-only abstract concept map.",
+  "version": "1.10.0",
+  "description": "Orbit Memory for DeepSeek Harness: heat-orbit notes with spirals, evidence, orbit galaxies, native per-galaxy moods and weather, and a local star map. Version 1.8.0 folds the growing galaxy detail page into one workbench: orbit memory opens first, the abstract map stays folded, World and Star Messenger live behind tabs and load only when opened. It includes 1.7.0 per-galaxy worlds, direct-mail wakeups, post heat, and 1.7.1 stable embedded world console behavior. Version 1.8.2 makes the Star Messenger panel a read-only correspondence box (public posts, circle posts, direct threads, quota and heat shown; no compose or action controls), while writing stays in orbit_letters. It keeps the 1.8.1 wake fix and the 1.8.0 workbench. Version 1.9.0 gives Baize’s galaxy its own real dsh-world instance (baize): its World tab opens the same running world, while galaxies without a host instance keep only their own local world.json weather and season ledger. Version 1.10.0 turns recall into five lines — literal, semantic, links, hot words and portrait; only literal, semantic and portrait hits warm an entry, while background prompts and five-line tickets read the same direct-line set without fishing for noise.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -21,7 +21,7 @@
     "orbit"
   ],
   "engines": {
-    "dsh": "^0.3.0-rc.3"
+    "dsh": ">=0.3.0-rc.3 <0.4.0-0 || >=0.4.0-rc.1 <0.5.0-0"
   },
   "icon": "icon.svg",
   "scripts": {
