@@ -108,16 +108,16 @@ try {
   assert.ok(hotLex.fiveLine.hotTerms.includes('雨伞'));
   assert.equal(hRow.q, qBefore.h1, '热词带来的不加温');
 
-  // ── 热词（共现）：失眠 与 凌晨 在两处一起出现 → 没提失眠的 P3 也因「凌晨」被带来 ──
+  // ── 语义场（共现）：失眠 与 凌晨 在两处一起出现 → 没提失眠的 P3 也沿「失眠→凌晨」被想起 ──
+  // （1.10.0 时这条共现只由热词线带来看；接上抽象地图后，它归入语义线并给出路径。）
   const hotCo = store.recall('失眠', 5, now, { fiveLine: true, rehearse: false, walk: 0 });
-  assert.deepEqual(hotCo.filter((o) => !o.recallIndirect).map((o) => o.id), [p1, p2]);
+  assert.deepEqual(hotCo.filter((o) => !o.recallIndirect).map((o) => o.id), [p1, p2, p3]);
   const p3Row = hotCo.find((o) => o.id === p3);
-  assert.ok(p3Row, '共现热词「凌晨」应把 P3 带来');
-  assert.deepEqual(p3Row.recallLines, ['热词']);
-  const viaP = p3Row.recallVia.hotTerms.find((t) => t.term === '凌晨');
-  assert.ok(viaP && viaP.via.startsWith('共现'));
-  assert.ok(hotCo.fiveLine.hotTerms.includes('凌晨'));
-  assert.equal(hotCo.fiveLine.counts['热词'], hotCo.fiveLine.hot);
+  assert.ok(p3Row, '语义场应沿共现把 P3 带来');
+  assert.ok(p3Row.recallLines.includes('语义'));
+  assert.equal(p3Row.recallIndirect, undefined);
+  const viaP = p3Row.recallVia.semanticMap.via.find((t) => t.term === '凌晨');
+  assert.ok(viaP && viaP.hop === 1 && viaP.path.join('→').includes('失眠→凌晨'), '要说清是从失眠沿共现走到凌晨');
 
   // ── 噪音闸门：只有口气没有内容的短句不该乱勾旧账；一句话里的字块不算热词 ──
   assert.equal(store.recall('你坏了知道不', 5, now, { fiveLine: true, rehearse: false, walk: 1 }).length, 0);

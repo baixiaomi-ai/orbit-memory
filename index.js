@@ -96,7 +96,10 @@ export function apply(ctx, config) {
     knownSessions.add(binding.sessionId);
     let st = sessionStores.get(binding.storageKey);
     if (!st) {
-      st = createStore(binding.dir, { scopedSession: true });
+      // 抽象地图长成的中文语义场要读认识/日记/笔记；只有主屋（或旧模式）借这些，
+      // 别的星系只用自己的轨道账，不偷看主屋的日记。
+      const sharedWorld = !binding.registry || binding.galaxy?.home === true;
+      st = createStore(binding.dir, { scopedSession: true, ...(sharedWorld ? { semanticWorldDir: worldDir } : {}) });
       sessionStores.set(binding.storageKey, st);
     }
     return st;
@@ -817,7 +820,7 @@ export function apply(ctx, config) {
 
   register({
     name: 'orbit_recall',
-    description: '想起：在轨道记忆里按五条线一起找，不只是逐字匹配。①字面：原话里就有这些字；②语义：没背下原话，但去掉口头字后的内容字块、字序和单字碰得上，也会想起，条目前标〔语义〕；③画像：原话之外，他留下的原话/实据（evidence）、我认下的牵线理由、螺旋和改写的理由里，有像此刻在问的痕迹，也标〔画像〕并给出那句像的片段；④牵连：从直接想起的条目顺着牵过的线（links）最多走两跳（walk，默认1），前标 ↗ 和来处编号；⑤热词：这句里的词和别处常一起出现或字面相近的热词有关，就由那个热词把记忆带来，前标 ◇ 并写出是哪个热词、哪一种相近。直接想起的（字面/语义/画像）按同一套「相关度 + 热度」排，占 k 个名额并照常轻轻加温（同一条 15 分钟内只加一次）；牵连和热词只是被带来看看，排在后面、最多各补 3/2 条，不加温、不算直接命中、也绝不把直接命中挤掉。天气只轻推相关与热的重心，不改命中条件、不改内容。每条带热度和离心率（e<1 会回来，e>1 在飞远）。已放手的不再自己回来、不加温、不进热榜，但刚放手 7 天内主动按词找还看得到，标〔已放手·回望期〕。',
+    description: '想起：在轨道记忆里按五条线一起找，不只是逐字匹配。①字面：原话里就有这些字；②语义：一是去掉口头字后的内容字块、字序和单字碰得上；二是借抽象地图长成中文语义场——同一个词、共享字缘（思维↔思考）、或词与词常一起出现（星图→记忆），沿着这些线走到旧事上，条目标〔语义〕并给出走到它的那条路；③画像：原话之外，他留下的原话/实据（evidence）、我认下的牵线理由、螺旋和改写的理由里，有像此刻在问的痕迹，也标〔画像〕并给出那句像的片段；④牵连：从直接想起的条目顺着牵过的线（links）最多走两跳（walk，默认1），前标 ↗ 和来处编号；⑤热词：这句里的词和别处常一起出现或字面相近的热词有关，就由那个热词把记忆带来，前标 ◇ 并写出是哪个热词、哪一种相近。直接想起的（字面/语义/画像）按同一套「相关度 + 热度」排，占 k 个名额并照常轻轻加温（同一条 15 分钟内只加一次）；牵连和热词只是被带来看看，排在后面、最多各补 3/2 条，不加温、不算直接命中、也绝不把直接命中挤掉。天气只轻推相关与热的重心，不改命中条件、不改内容。每条带热度和离心率（e<1 会回来，e>1 在飞远）。已放手的不再自己回来、不加温、不进热榜，但刚放手 7 天内主动按词找还看得到，标〔已放手·回望期〕。',
     parameters: {
       type: 'object',
       properties: {
@@ -861,9 +864,20 @@ export function apply(ctx, config) {
           } else if (hit.includes('热词')) {
             const hot = Array.isArray(viaInfo.hotTerms) ? viaInfo.hotTerms : [];
             if (hot.length) via = `（◇ 热词 ${hot.map((t) => `${t.term}·${t.via}`).join('、')}）`;
-          } else if (hit.includes('画像')) {
-            const por = Array.isArray(viaInfo.portrait) ? viaInfo.portrait : [];
-            if (por.length) via = `（画像：${por.map((p) => `${p.kind}「${String(p.text).slice(0, 28)}${String(p.text).length > 28 ? '…' : ''}」`).join('；')}）`;
+          } else {
+            const directBits = [];
+            if (hit.includes('语义') && viaInfo.semanticMap && Array.isArray(viaInfo.semanticMap.via) && viaInfo.semanticMap.via.length) {
+              const routes = viaInfo.semanticMap.via.map((v) => {
+                if (v.hop === 0) return `${v.origin}≈${v.term}`;
+                return Array.isArray(v.path) && v.path.length ? v.path.join('→') : `${v.origin}→${v.term}`;
+              });
+              directBits.push(`语义图：${routes.join('、')}`);
+            }
+            if (hit.includes('画像')) {
+              const por = Array.isArray(viaInfo.portrait) ? viaInfo.portrait : [];
+              if (por.length) directBits.push(`画像：${por.map((p) => `${p.kind}「${String(p.text).slice(0, 28)}${String(p.text).length > 28 ? '…' : ''}」`).join('；')}`);
+            }
+            if (directBits.length) via = `（${directBits.join('；')}）`;
           }
           const mark = Number.isFinite(o.walkFrom) ? '↗ ' : hit.includes('热词') ? '◇ ' : '';
           const badge = hit.length ? `〔${hit.join('·')}〕` : '';
